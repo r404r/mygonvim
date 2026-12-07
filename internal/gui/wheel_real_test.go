@@ -126,23 +126,23 @@ func TestRealNvimWheelScrollsALongBuffer(t *testing.T) {
 	x, y := r.at(10, 8)
 
 	// A mouse wheel: each notch is one step of three lines.
-	r.tt.Wheel(x, y, 0, 40)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, 0, 40, false, 0)
 	r.wait("the first notch", func() bool { return r.row(0) == "line 4" })
-	r.tt.Wheel(x, y, 0, 40)
-	r.tt.Wheel(x, y, 0, 40)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, 0, 40, false, 0)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, 0, 40, false, 0)
 	r.wait("three notches", func() bool { return r.row(0) == "line 10" })
-	r.tt.Wheel(x, y, 0, -40)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, 0, -40, false, 0)
 	r.wait("a notch back", func() bool { return r.row(0) == "line 7" })
 
 	// A touchpad: small moves add up to the same steps. Two whole steps in
 	// twelve pieces move six lines.
 	piece := 2 * 3 * r.ed.ch / 12
 	for i := 0; i < 12; i++ {
-		r.tt.Scroll(x, y, 0, piece+0.01)
+		r.tt.Scroll(ui.Point{X: x, Y: y}, 0, piece+0.01)
 	}
 	r.wait("two touchpad steps", func() bool { return r.row(0) == "line 13" })
 	// And back, in one big move.
-	r.tt.Scroll(x, y, 0, -2*3*r.ed.ch-0.1)
+	r.tt.Scroll(ui.Point{X: x, Y: y}, 0, -2*3*r.ed.ch-0.1)
 	r.wait("two steps back", func() bool { return r.row(0) == "line 7" })
 }
 
@@ -150,8 +150,8 @@ func TestRealNvimWheelStopsAtTheEndsOfTheBuffer(t *testing.T) {
 	r := startRealWheel(t, writeLong(t), "--cmd", "set nonumber")
 	r.wait("the file", func() bool { return r.row(0) == "line 1" })
 	x, y := r.at(10, 8)
-	r.tt.Wheel(x, y, 0, -40)
-	r.tt.Wheel(x, y, 0, -40)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, 0, -40, false, 0)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, 0, -40, false, 0)
 	time.Sleep(200 * time.Millisecond)
 	if got := r.row(0); got != "line 1" {
 		t.Errorf("scrolling up at the top moved the view to %q", got)
@@ -159,11 +159,11 @@ func TestRealNvimWheelStopsAtTheEndsOfTheBuffer(t *testing.T) {
 	// A fast fling: one event is capped at 50 steps (150 lines), so it takes
 	// a few to reach the end of 300 lines.
 	for i := 0; i < 3; i++ {
-		r.tt.Wheel(x, y, 0, 40*200)
+		r.tt.Wheel(ui.Point{X: x, Y: y}, 0, 40*200, false, 0)
 	}
 	// Neovim lets the last line scroll up to the top, and no further.
 	r.wait("the end", func() bool { return r.row(0) == "line 300" })
-	r.tt.Wheel(x, y, 0, 40)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, 0, 40, false, 0)
 	time.Sleep(200 * time.Millisecond)
 	if got := r.row(0); got != "line 300" {
 		t.Errorf("scrolling down at the end moved the view to %q", got)
@@ -180,14 +180,14 @@ func TestRealNvimWheelScrollsTheWindowUnderThePointer(t *testing.T) {
 	top := func(id int) int { return r.eval(fmt.Sprintf(`getwininfo(%d)[0].topline`, id)) }
 
 	x, y := r.at(cols-5, 8) // over the right window
-	r.tt.Wheel(x, y, 0, 40)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, 0, 40, false, 0)
 	r.wait("the right window to scroll", func() bool { return top(right) == 4 })
 	if got := top(left); got != 1 {
 		t.Errorf("the left window scrolled too, its top line is %d", got)
 	}
 	x, y = r.at(5, 8)
-	r.tt.Wheel(x, y, 0, 40)
-	r.tt.Wheel(x, y, 0, 40)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, 0, 40, false, 0)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, 0, 40, false, 0)
 	r.wait("the left window to scroll", func() bool { return top(left) == 7 })
 	if got := top(right); got != 4 {
 		t.Errorf("the right window's top line changed to %d", got)
@@ -202,9 +202,9 @@ func TestRealNvimWheelSideways(t *testing.T) {
 	r := startRealWheel(t, p, "--cmd", "set nowrap nonumber")
 	r.wait("the file", func() bool { return strings.HasPrefix(r.row(0), "0123456789") })
 	x, y := r.at(10, 0)
-	r.tt.Wheel(x, y, 40, 0)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, 40, 0, false, 0)
 	r.wait("one step right", func() bool { return strings.HasPrefix(r.row(0), "6789012345") })
-	r.tt.Wheel(x, y, -40, 0)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, -40, 0, false, 0)
 	r.wait("one step left", func() bool { return strings.HasPrefix(r.row(0), "0123456789") })
 }
 
@@ -216,13 +216,13 @@ func TestRealNvimWheelFollowsTheMouseOption(t *testing.T) {
 
 	r.sess.Command("set mouse=")
 	r.wait("Neovim to say the mouse is off", off)
-	r.tt.Wheel(x, y, 0, 40)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, 0, 40, false, 0)
 	time.Sleep(300 * time.Millisecond)
 	if got := r.row(0); got != "line 1" {
 		t.Errorf("the wheel scrolled to %q with 'mouse' empty", got)
 	}
 	r.sess.Command("set mouse=a")
 	r.wait("Neovim to say the mouse is on", func() bool { return !off() })
-	r.tt.Wheel(x, y, 0, 40)
+	r.tt.Wheel(ui.Point{X: x, Y: y}, 0, 40, false, 0)
 	r.wait("the wheel to work again", func() bool { return r.row(0) == "line 4" })
 }

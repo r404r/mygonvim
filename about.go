@@ -46,7 +46,7 @@ type aboutNativeWindow interface {
 }
 
 func aboutWindowFactory(parent *mygo.Window, position func() mygo.Point, create func(mygo.WindowOptions) aboutNativeWindow) about.Factory {
-	return func(view func(*ui.Context), closed func()) about.Window {
+	return func(view func(), closed func()) about.Window {
 		p := position()
 		w := create(mygo.WindowOptions{
 			Title: "About MyGoNVim", Parent: parent, Width: 720, Height: 780,

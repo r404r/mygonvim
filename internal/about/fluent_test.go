@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -12,16 +13,27 @@ func TestAboutButtonReliefMatchesSpecification(t *testing.T) {
 		for _, enabled := range []bool{false, true} {
 			m := &viewModel{fluent: enabled}
 			render := func(reference bool) *ui.Tester {
-				tt := ui.NewTester(func(c *ui.Context) {
-					ui.Box(c).Fill().Background(ui.Color{R: 100, G: 100, B: 100, A: 255}).Padding(16).Children(func() {
+				tt := ui.NewTester(func() {
+					ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(100, 100, 100)), s.Padding(16)).Children(func() {
 						if !reference {
-							m.button(c, label)
+							m.button(label)
 							return
 						}
-						b := ui.Button(c, label)
+						b := ui.Button(label)
 						if enabled {
-							b.Radius(4).Border(0, ui.Color{}).Background(ui.Color{R: 255, G: 255, B: 255, A: 184}).TextColor(ui.Color{A: 230}).NoShadow().
-								Shadow(0, 1, 2, 0, ui.Color{A: 36}).InsetShadow(0, 1, 0, 0, ui.Color{R: 255, G: 255, B: 255, A: 180})
+							// Resting light face from the button specification: white at
+							// alpha 184, black text at 230, a drop shadow and a white inset.
+							b.Style(
+								s.Radius(4),
+								s.BorderWidth(0),
+								s.Background(s.Hex("#ffffffb8")),
+								s.TextColor(s.Hex("#000000e6")),
+								s.Shadow(
+									s.BoxShadow{Y: 1, Blur: 2, Color: s.Hex("#00000024")},
+									s.BoxShadow{Y: 1, Color: s.Hex("#ffffffb4"), Inset: true},
+								),
+							)
+							b.DimDisabled(false).FocusRing(true).FocusRingOffset(-2).FocusRingColor(s.Hex("#005fb8e6"))
 						}
 					})
 				}, 240, 80)
@@ -37,7 +49,10 @@ func TestAboutButtonReliefMatchesSpecification(t *testing.T) {
 }
 
 func TestAboutFluentViewHasNoEditorTitles(t *testing.T) {
-	m := &viewModel{fluent: true, nvim: "test", paths: []Path{{Label: "Settings", Value: "sample"}}}
+	m := &viewModel{fluent: true}
+	m.ensure()
+	m.nvim.Set("test")
+	m.paths.Set([]Path{{Label: "Settings", Value: "sample"}})
 	tt := ui.NewTester(m.view, 720, 780)
 	tt.SetTitleBar(ui.TitleBar{Height: 32, Right: 138})
 	tt.Frame()

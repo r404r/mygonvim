@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/r404r/mygonvim/internal/about"
@@ -233,7 +234,7 @@ func start(opts options) (*startup, io.Closer) {
 	cfg := gui.Config{FontFamily: opts.font, FontSize: float32(opts.fontSize), SavedFont: saved, Cols: 100, Rows: 32}
 	fluentChrome := fluent.UseChrome(runtime.GOOS, fluent.WindowsBuild())
 	if fluentChrome {
-		cfg.Chrome = &fluent.TitleBar{}
+		cfg.Chrome = fluent.NewTitleBar(nil)
 	}
 	var win atomic.Pointer[mygo.Window]
 	var menu *mygo.Menu
@@ -327,7 +328,8 @@ func start(opts options) (*startup, io.Closer) {
 		Edit: func(command string) { ed.EditCommand(command) },
 	}))
 	if cfg.Chrome != nil {
-		cfg.Chrome.Items, cfg.Chrome.Window = menu.Items(), w
+		cfg.Chrome.SetItems(menu.Items())
+		cfg.Chrome.Window = w
 	}
 	fluent.InstallMenu(fluentChrome, menu, mygo.App.SetMenu)
 	// Files dropped from Finder or Explorer open in Neovim.
@@ -433,10 +435,10 @@ func fail(err error) {
 	log.Println(err)
 	mygo.NewWindow(mygo.WindowOptions{
 		Title: appTitle, Width: 560, Height: 220,
-		Content: ui.View(func(c *ui.Context) {
-			ui.Column(c).Fill().Center().Gap(12).Padding(24).Children(func() {
-				ui.Text(c, "MyGoNVim cannot start Neovim").FontSize(18).Bold()
-				ui.Text(c, err.Error()).TextColor(c.Theme().TextMuted)
+		Content: ui.View(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Gap(12), style.Padding(24)).Children(func() {
+				ui.Text("MyGoNVim cannot start Neovim").Style(style.FontSize(18), style.FontWeight(style.Bold))
+				ui.Text(err.Error()).Style(style.TextColor(style.Palette.TextMuted))
 			})
 		}),
 	})

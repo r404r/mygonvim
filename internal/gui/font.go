@@ -30,9 +30,7 @@ func (e *Editor) Font() fontcfg.Choice { return e.cur }
 // wins.
 func (e *Editor) SetFont(family string, size float32) {
 	e.setFont(fontcfg.Choice{Family: family, Size: size})
-	if e.hooks.Invalidate != nil {
-		e.hooks.Invalidate()
-	}
+	e.requestGridPaint()
 }
 
 func (e *Editor) setFont(c fontcfg.Choice) {
@@ -50,9 +48,7 @@ func (e *Editor) setFont(c fontcfg.Choice) {
 func (e *Editor) SetSavedFont(c fontcfg.Choice) {
 	e.saved = c
 	e.refreshFont()
-	if e.hooks.Invalidate != nil {
-		e.hooks.Invalidate()
-	}
+	e.requestGridPaint()
 }
 
 // refreshFont makes the font the sources add up to the current one, if it is
@@ -120,9 +116,7 @@ func (e *Editor) SetDefaultGuiFont(value string) {
 	e.guiKnown = true
 	e.parseGuiFontLocked()
 	e.fontMu.Unlock()
-	if e.hooks.Invalidate != nil {
-		e.hooks.Invalidate()
-	}
+	e.requestGridPaint()
 }
 
 func (e *Editor) parseGuiFontLocked() {

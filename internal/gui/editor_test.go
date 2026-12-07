@@ -65,10 +65,19 @@ func newEnv(t *testing.T, w, h int) *env {
 		Invalidate: func() { e.inv++ },
 		SetTitle:   func(s string) { e.ttl = s },
 	})
-	e.tt = ui.NewTester(e.ed.View, w, h)
+	e.tt = ui.NewTester(e.ed.View, float32(w), float32(h))
 	e.tt.SetScale(1)
 	e.tt.Frame()
 	return e
+}
+
+// pressType is a key down, its text, and the key up, each in its own frame.
+func pressType(tt *ui.Tester, mods ui.Modifiers, key ui.Key, text string) {
+	tt.KeyPress(mods, key)
+	if text != "" {
+		tt.Type(text)
+	}
+	tt.KeyRelease(mods, key)
 }
 
 func ev(name string, args ...[]any) []any {
@@ -116,7 +125,7 @@ func TestResizeFollowsTheWindow(t *testing.T) {
 	if got := e.be.lastResize(); got != want {
 		t.Errorf("first frame asked for %v, want %v", got, want)
 	}
-	e.tt.SetSize(800, 500)
+	e.tt.Resize(800, 500)
 	e.tt.Frame()
 	want = [2]int{int(800 / e.ed.cw), int(500 / e.ed.ch)}
 	if got := e.be.lastResize(); got != want {
@@ -265,10 +274,10 @@ func TestBlockCursorInvertsTheCell(t *testing.T) {
 func TestKeysGoToNvimInNotation(t *testing.T) {
 	e := newEnv(t, 640, 400)
 	e.tt.SetFocused(true)
-	e.tt.TypeKey(0, ui.KeyI, "i")
+	pressType(e.tt, 0, ui.KeyI, "i")
 	e.tt.Key(0, ui.KeyEscape)
 	e.tt.Key(ui.Ctrl, ui.KeyW)
-	e.tt.TypeKey(ui.Shift, ui.KeyComma, "<")
+	pressType(e.tt, ui.Shift, ui.KeyComma, "<")
 	e.tt.Key(ui.Shift, ui.KeyLeft)
 	e.tt.Key(0, ui.KeyEnter)
 	got := e.be.sent()
@@ -358,6 +367,36 @@ func TestTitleAndBellHooks(t *testing.T) {
 	e.ed.OnRedraw(ev("grid_cursor_goto", i64(1, 0, 1))) // no flush yet: no frame
 	if e.inv != before {
 		t.Error("a frame was requested before flush")
+	}
+}
+
+func TestInactiveWindowCursorIsAnOutline(t *testing.T) {
+	e := newEnv(t, 640, 400)
+	e.tt.SetFocused(true)
+	e.ed.OnRedraw(
+		ev("default_colors_set", i64(0xffffff, 0x000000, 0xff0000)),
+		ev("grid_cursor_goto", i64(1, 2, 2)),
+		ev("flush", []any{}),
+	)
+	e.tt.Frame()
+	x0, y0 := int(2*e.ed.cw), int(2*e.ed.ch)
+	midX, midY := x0+int(e.ed.cw/2), y0+int(e.ed.ch/2)
+	if got := px(e, midX, midY); got != (color.RGBA{255, 255, 255, 255}) {
+		t.Fatalf("focused window cursor interior %v, want a solid block", got)
+	}
+	e.tt.SetWindowActive(false)
+	if !e.tt.Focused("Neovim") {
+		t.Fatal("an inactive window cleared the grid's element focus")
+	}
+	if got := px(e, x0, y0); got != (color.RGBA{255, 255, 255, 255}) {
+		t.Errorf("inactive outline corner %v", got)
+	}
+	if got := px(e, midX, midY); got != (color.RGBA{0, 0, 0, 255}) {
+		t.Errorf("inactive outline interior %v, want background", got)
+	}
+	e.tt.SetWindowActive(true)
+	if got := px(e, midX, midY); got != (color.RGBA{255, 255, 255, 255}) {
+		t.Errorf("active again cursor interior %v, want a solid block", got)
 	}
 }
 

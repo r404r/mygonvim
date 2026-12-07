@@ -40,24 +40,22 @@ type Translator struct {
 // New returns a Translator for this system.
 func New() *Translator { return &Translator{GOOS: runtime.GOOS} }
 
-// Handle reads one input event. keys is what to send to nvim_input, "" for
-// nothing; taken reports whether the event is the editor's, so that MyGo does
-// not use it for shortcuts or focus. Pointer and scroll events are not taken
-// yet (MVP step 2).
-func (t *Translator) Handle(ev ui.InputEvent) (keys string, taken bool) {
-	switch ev.Kind {
-	case ui.InputKeyDown:
-		return t.keyDown(ev)
-	case ui.InputKeyUp:
-		return "", t.keyUp(ev)
-	case ui.InputText:
-		return t.text(ev.Text)
-	case ui.InputCompose:
-		t.Preedit, t.PreeditCaret = ev.Text, ev.Caret
-		t.pending = ui.KeyUnknown
-		return "", true
-	}
-	return "", false
+// KeyDown reads a key press. keys is what to send to nvim_input, "" for
+// nothing; taken reports whether the key is the editor's, so that MyGo does
+// not use it for shortcuts or focus.
+func (t *Translator) KeyDown(ev ui.KeyEvent) (keys string, taken bool) { return t.keyDown(ev) }
+
+// KeyUp reads a key release. It sends nothing: the press already did.
+func (t *Translator) KeyUp(ev ui.KeyEvent) bool { return t.keyUp(ev) }
+
+// Text reads typed or committed text.
+func (t *Translator) Text(s string) (string, bool) { return t.text(s) }
+
+// Compose records the input method's composition. An empty text ends it.
+func (t *Translator) Compose(text string, caret int) bool {
+	t.Preedit, t.PreeditCaret = text, caret
+	t.pending = ui.KeyUnknown
+	return true
 }
 
 // specialNames are the keys that never type text.
@@ -86,11 +84,11 @@ func init() {
 	}
 }
 
-func (t *Translator) keyDown(ev ui.InputEvent) (string, bool) {
+func (t *Translator) keyDown(ev ui.KeyEvent) (string, bool) {
 	key := ev.Key
 	if key == ui.KeyUnknown && ev.Mods&ui.Ctrl != 0 {
 		// A layout with no Latin letters (Cyrillic): Ctrl+S is still <C-s>.
-		key = ev.PhysicalKey
+		key = ev.Physical
 	}
 	if key == ui.KeyUnknown {
 		return "", false // a modifier on its own, or a key of no name
@@ -123,10 +121,10 @@ func (t *Translator) keyDown(ev ui.InputEvent) (string, bool) {
 	return "<" + modPrefix(mods, true) + runeName(r) + ">", true
 }
 
-func (t *Translator) keyUp(ev ui.InputEvent) bool {
+func (t *Translator) keyUp(ev ui.KeyEvent) bool {
 	key := ev.Key
 	if key == ui.KeyUnknown && ev.Mods&ui.Ctrl != 0 {
-		key = ev.PhysicalKey
+		key = ev.Physical
 	}
 	if key == ui.KeyUnknown || ev.Mods&ui.Super != 0 {
 		return false

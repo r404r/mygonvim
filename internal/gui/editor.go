@@ -8,7 +8,9 @@ package gui
 import (
 	"sync"
 	"sync/atomic"
+	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/r404r/mygonvim/internal/fluent"
@@ -100,6 +102,12 @@ type Editor struct {
 	reqCols           int // the grid last asked of Neovim
 	reqRows           int
 	focused           bool
+	paintCount        atomic.Uint64 // times draw has run; tests require a painted frame
+	paintScheduled    atomic.Bool
+	uiMu              sync.Mutex
+	post              func(func())
+	gridEl            ui.Element
+	cursorSig         *ui.Signal[mygostyle.CursorShape]
 	shaped            map[shapeKey][]ui.Glyph
 	scratch           []ui.Glyph
 	txt               []byte
@@ -107,7 +115,7 @@ type Editor struct {
 	hoverX, hoverY    float32
 	hoverKnown        bool
 	hoverHeld         bool
-	hoverCursor       ui.Cursor
+	hoverCursor       mygostyle.CursorShape
 	backgroundVersion uint64
 }
 
@@ -123,10 +131,12 @@ func NewEditor(be Backend, cfg Config, hooks Hooks) *Editor {
 	}
 	e := &Editor{
 		Model: grid.New(cfg.Cols, cfg.Rows), be: be, tr: input.New(), wheel: input.NewWheel(), cfg: cfg, hooks: hooks,
-		shaped: map[shapeKey][]ui.Glyph{},
-		flag:   fontcfg.Choice{Family: cfg.FontFamily, Size: max(cfg.FontSize, 0)},
-		def:    fontcfg.Choice{Family: DefaultFontFamily, Size: 14},
-		saved:  cfg.SavedFont,
+		shaped:      map[shapeKey][]ui.Glyph{},
+		cursorSig:   ui.NewSignal(mygostyle.CursorDefault),
+		hoverCursor: mygostyle.CursorDefault,
+		flag:        fontcfg.Choice{Family: cfg.FontFamily, Size: max(cfg.FontSize, 0)},
+		def:         fontcfg.Choice{Family: DefaultFontFamily, Size: 14},
+		saved:       cfg.SavedFont,
 	}
 	e.refreshFontQuietly()
 	return e
@@ -147,72 +157,70 @@ func (e *Editor) OnRedraw(updates ...[]any) {
 		e.Model.Read(func(s *grid.State) { v = s.GuiFont })
 		e.setGuiFont(v)
 	}
-	if (res.Flushed || res.GuiFontChanged || res.BackgroundChanged) && e.hooks.Invalidate != nil {
-		e.hooks.Invalidate()
+	if res.Flushed || res.GuiFontChanged || res.BackgroundChanged {
+		e.requestGridPaint()
 	}
 }
 
 // View builds the editor's element: one focusable box that draws the grid, takes
 // every key, and tells the system where the cursor is for input methods.
-func (e *Editor) View(c *ui.Context) {
+func (e *Editor) View() {
+	c := ui.Current()
+	post := c.Post
+	e.uiMu.Lock()
+	e.post = post
+	e.uiMu.Unlock()
 	if e.cfg.Chrome != nil {
-		var background string
-		var version uint64
-		e.Model.Read(func(s *grid.State) { background, version = s.Background, s.BackgroundVersion })
-		if version != e.backgroundVersion {
-			e.backgroundVersion = version
-			if e.hooks.ApplyAppearance != nil {
-				e.hooks.ApplyAppearance(background)
+		e.cfg.Chrome.OnMenuClosed = func() {
+			e.uiMu.Lock()
+			el := e.gridEl
+			e.uiMu.Unlock()
+			if el.Valid() {
+				el.Focus()
 			}
 		}
-		ui.Column(c).Fill().Children(func() {
-			closed := e.cfg.Chrome.View(c)
-			e.content(c, closed)
+		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill)).Children(func() {
+			e.cfg.Chrome.View()
+			e.content()
 		})
-		return
+	} else {
+		e.content()
 	}
-	e.content(c, false)
+	// A background that arrived before this view existed could not post a
+	// frame. Apply it once the view is up, on the first frame, as before.
+	post(func() { e.syncChrome() })
 }
 
-func (e *Editor) content(c *ui.Context, restoreFocus bool) {
-	var mode string
-	var curRow, curCol int
-	e.Model.Read(func(s *grid.State) { mode, curRow, curCol = s.Mode, s.CurRow, s.CurCol })
-
-	el := ui.Box(c).Fill().Focusable().FocusRing(false).Clip().AutoFocus().Label("Neovim")
-	if restoreFocus {
-		el.Focus()
-	}
-	if !e.hoverHeld {
-		e.hoverCursor = e.pointerCursor()
-	}
-	if e.hoverCursor != ui.CursorDefault {
-		el.Cursor(e.hoverCursor)
-	}
-	el.HandleInput(e.handle)
-	// The composition shows at the cursor, past the preedit's caret.
-	cw, ch := e.cw, e.ch
-	if cw == 0 {
-		cw, ch = e.cur.Size*0.6, e.cur.Size*1.3
-	}
-	x := float32(curCol) * cw
-	if e.tr.Preedit != "" {
-		x += float32(cellsBefore(e.tr.Preedit, e.tr.PreeditCaret)) * cw
-	}
-	el.TextCaret(ui.Rect{X: x, Y: float32(curRow) * ch, W: 1, H: ch})
-	el.InputMethod(input.IMEWanted(mode))
+func (e *Editor) content() {
+	el := ui.Box().Style(
+		mygostyle.Width(mygostyle.Fill),
+		mygostyle.Height(mygostyle.Fill),
+		mygostyle.Overflow(mygostyle.Clip),
+		mygostyle.Cursor(e.cursorSig),
+	).Focusable().FocusRing(false).AutoFocus().Label("Neovim")
+	e.uiMu.Lock()
+	el.Ref(&e.gridEl)
+	e.uiMu.Unlock()
+	el.OnKey(e.onKey).OnKeyUp(e.onKeyUp).OnPointer(func(ev ui.PointerEvent) { e.point(ev) }).OnPointerMove(func(x, y float32) { e.hoverMove(x, y) }).OnScroll(e.onScroll)
+	el.TextInputClient(e)
 	el.Draw(e.draw)
-	e.focused = el.Focused()
+	ui.Effect(func() {
+		// 1.0's Focused is the element only, and a window blur leaves it
+		// set. Read the window first, then &&, so the solid cursor clears.
+		active := ui.Current().WindowActive().Get()
+		e.focused = active && el.Focused()
+		el.Repaint()
+	})
 }
 
-// handle is the box's HandleInput.
-func (e *Editor) handle(ev ui.InputEvent) bool {
+// onKey is the grid's OnKey. Alt by itself is the title bar's when there is
+// one, and Ctrl+Shift+C/V are the Edit menu's copy and paste.
+func (e *Editor) onKey(ev ui.KeyEvent) bool {
 	if e.cfg.Chrome != nil {
-		if (ev.Kind == ui.InputKeyDown || ev.Kind == ui.InputKeyUp) && ev.Key == ui.KeyUnknown &&
-			(ev.Code == ui.CodeAltLeft || ev.Code == ui.CodeAltRight) && ev.Mods&(ui.Ctrl|ui.Super) == 0 {
+		if ev.Key == ui.KeyUnknown && (ev.Code == ui.CodeAltLeft || ev.Code == ui.CodeAltRight) && ev.Mods&(ui.Ctrl|ui.Super) == 0 {
 			return true
 		}
-		if ev.Kind == ui.InputKeyDown && ev.Mods == ui.Ctrl|ui.Shift {
+		if ev.Mods == ui.Ctrl|ui.Shift {
 			switch ev.Key {
 			case ui.KeyC:
 				return e.EditCommand("copy")
@@ -221,20 +229,19 @@ func (e *Editor) handle(ev ui.InputEvent) bool {
 			}
 		}
 	}
-	if ev.Kind == ui.InputCommand {
-		return e.EditCommand(ev.Text)
-	}
-	if ev.Kind == ui.InputPointerDown || ev.Kind == ui.InputPointerMove || ev.Kind == ui.InputPointerUp {
-		return e.point(ev)
-	}
-	if ev.Kind == ui.InputScroll {
-		return e.scroll(ev)
-	}
-	keys, taken := e.tr.Handle(ev)
+	keys, taken := e.tr.KeyDown(ev)
 	if keys != "" {
 		e.be.Input(keys)
 	}
 	return taken
+}
+
+func (e *Editor) onKeyUp(ev ui.KeyEvent) bool {
+	if e.cfg.Chrome != nil && ev.Key == ui.KeyUnknown &&
+		(ev.Code == ui.CodeAltLeft || ev.Code == ui.CodeAltRight) && ev.Mods&(ui.Ctrl|ui.Super) == 0 {
+		return true
+	}
+	return e.tr.KeyUp(ev)
 }
 
 // EditCommand handles native Edit menu commands on the main thread.
@@ -261,26 +268,21 @@ func (e *Editor) EditCommand(command string) bool {
 }
 
 // point shares the wheel's clamped cell mapping and mouse_off state. Pointer
-// follows MyGo's single captured press, releasing it before a new Down. Calls
+// follows MyGo's single captured press, releasing it before a new press. Calls
 // stay ordered in the backend queue; before cell metrics are known it takes
-// nothing, as scroll does.
-func (e *Editor) point(ev ui.InputEvent) bool {
+// nothing, as scroll does. The bool is whether the gesture is the editor's.
+func (e *Editor) point(ev ui.PointerEvent) bool {
 	if e.cw <= 0 || e.ch <= 0 {
 		return false
 	}
 	e.hoverX, e.hoverY, e.hoverKnown = ev.X, ev.Y, true
-	if ev.Kind == ui.InputPointerDown {
-		e.hoverCursor = e.pointerCursor()
+	switch ev.Kind {
+	case ui.PointerPress:
 		e.hoverHeld = true
-	} else if ev.Kind == ui.InputPointerUp {
+		e.publishCursor(e.pointerCursor())
+	case ui.PointerRelease, ui.PointerCancel:
 		e.hoverHeld = false
-	}
-	if ev.Kind == ui.InputPointerMove && ev.Button == -1 {
-		e.hoverHeld = false
-		next := e.pointerCursor()
-		changed := next != e.hoverCursor
-		e.hoverCursor = next
-		return changed
+		e.hoverMove(ev.X, ev.Y)
 	}
 	cols, rows := e.Model.Size()
 	row, col := input.CellAt(ev.X, ev.Y, e.cw, e.ch, cols, rows)
@@ -293,33 +295,60 @@ func (e *Editor) point(ev ui.InputEvent) bool {
 	return taken
 }
 
-// OnWindowLayout caches geometry without calling Neovim on the UI thread.
-func (e *Editor) OnWindowLayout(snapshot *winlayout.Snapshot) {
-	e.layout.Store(snapshot)
-	if e.hooks.Invalidate != nil {
-		e.hooks.Invalidate()
+// hoverMove records an unpressed pointer and reports whether its cursor changed.
+func (e *Editor) hoverMove(x, y float32) bool {
+	e.hoverX, e.hoverY, e.hoverKnown = x, y, true
+	if e.hoverHeld {
+		return false
+	}
+	next := e.pointerCursor()
+	changed := next != e.hoverCursor
+	e.publishCursor(next)
+	return changed
+}
+
+// PointerCursor is the text client's cursor for an unpressed move. Zero is
+// CursorDefault, which leaves the styled cursor in place.
+func (e *Editor) PointerCursor(x, y float32) mygostyle.CursorShape {
+	if e.hoverHeld {
+		return e.hoverCursor
+	}
+	e.hoverMove(x, y)
+	return e.hoverCursor
+}
+
+func (e *Editor) publishCursor(shape mygostyle.CursorShape) {
+	e.hoverCursor = shape
+	if e.cursorSig != nil {
+		e.cursorSig.Set(shape)
 	}
 }
 
-func (e *Editor) pointerCursor() ui.Cursor {
+// OnWindowLayout caches geometry without calling Neovim on the UI thread.
+func (e *Editor) OnWindowLayout(snapshot *winlayout.Snapshot) {
+	e.layout.Store(snapshot)
+	e.requestGridPaint()
+}
+
+func (e *Editor) pointerCursor() mygostyle.CursorShape {
 	if !e.hoverKnown || e.cw <= 0 || e.ch <= 0 || e.hoverX < 0 || e.hoverY < 0 {
-		return ui.CursorDefault
+		return mygostyle.CursorDefault
 	}
 	var off bool
 	e.Model.Read(func(s *grid.State) { off = s.MouseOff })
 	cols, rows := e.Model.Size()
 	s := e.layout.Load()
 	if off || s == nil || s.Cols != cols || s.Rows != rows {
-		return ui.CursorDefault
+		return mygostyle.CursorDefault
 	}
 	// Hover is not clamped: padding outside the grid is not a separator.
 	switch s.At(int(e.hoverY/e.ch), int(e.hoverX/e.cw)) {
 	case winlayout.Column:
-		return ui.CursorResizeColumn
+		return mygostyle.CursorResizeColumn
 	case winlayout.Row:
-		return ui.CursorResizeRow
+		return mygostyle.CursorResizeRow
 	default:
-		return ui.CursorDefault
+		return mygostyle.CursorDefault
 	}
 }
 
@@ -329,11 +358,11 @@ func (e *Editor) pointerCursor() ui.Cursor {
 // dropped, as a terminal Neovim would. It takes the event, so that
 // MyGo does not look for a scroll container around the editor; before the
 // first frame has measured a cell it takes nothing.
-func (e *Editor) scroll(ev ui.InputEvent) bool {
+func (e *Editor) onScroll(ev ui.ScrollEvent) bool {
 	if e.cw <= 0 || e.ch <= 0 {
 		return false
 	}
-	steps := e.wheel.Steps(ev, e.cw, e.ch)
+	steps := e.wheel.Steps(ev, e.cw, e.ch, time.Now())
 	var off bool
 	e.Model.Read(func(s *grid.State) { off = s.MouseOff })
 	if len(steps) > 0 && !off {

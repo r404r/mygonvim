@@ -58,7 +58,7 @@ func TestStartupGridUsesWindowSize(t *testing.T) {
 			frame := func() {
 				if before {
 					tt := ui.NewTester(ed.View, 960, 640)
-					tt.SetSize(1440, 900)
+					tt.Resize(1440, 900)
 					tt.Frame()
 				} else {
 					ui.NewTester(ed.View, 1440, 900).Frame()

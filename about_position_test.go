@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestAboutWindowPosition(t *testing.T) {
@@ -65,9 +64,9 @@ func TestAboutPositionReadAtWindowCreation(t *testing.T) {
 	if calls != 0 {
 		t.Fatal("position read before window creation")
 	}
-	factory(func(*ui.Context) {}, func() {})
+	factory(func() {}, func() {})
 	p = mygo.Point{X: -1000, Y: 120}
-	factory(func(*ui.Context) {}, func() {})
+	factory(func() {}, func() {})
 	if calls != 2 || positions[0] != (mygo.Point{X: 2000, Y: 80}) || positions[1] != p {
 		t.Fatalf("positions = %+v, calls = %d", positions, calls)
 	}

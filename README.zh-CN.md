@@ -167,7 +167,7 @@ CI 在 Linux、macOS 和 Windows 上运行 `go vet ./...` 以及全部包测试�
 
 CI 把 `NVIM_BIN` 设为所下载可执行文件的绝对路径：可执行文件缺失或损坏时，真实 Neovim 测试会失败，而不是被跳过。在本地，当既没有 `NVIM_BIN`、`PATH` 上也没有 Neovim 时，这些测试会跳过。测试事件，包括逐条通过和带原因的跳过，位于作业日志和 `test-results-*` 产物中（`go test -json`）。Windows 只跳过其文件系统不允许的文件名的打开文件用例；与 Neovim 对照的转义比较仍然覆盖这些字符。这些 CI 检查并不验证物理 Windows 或 macOS 机器上的原生菜单、真实输入法、手势，或已经打包的应用程序。
 
-布局：`internal/grid`（来自 `redraw` 事件的屏幕模型）、`internal/input`（按键和输入法到 `nvim_input` 记法；滚动事件到滚轮步进）、`internal/nvimproc`（查找、启动并与 nvim 通信）、`internal/appmenu`（菜单栏）、`internal/openfiles`（把路径变成打开它们的 Ex 命令）、`internal/fontcfg`（哪一种字体生效；`guifont` 的解析）、`internal/gui`（绘制网格的 MyGo 视图）。MyGo 在 `go.mod` 中固定为发行版 v0.9.0。
+布局：`internal/grid`（来自 `redraw` 事件的屏幕模型）、`internal/input`（按键和输入法到 `nvim_input` 记法；滚动事件到滚轮步进）、`internal/nvimproc`（查找、启动并与 nvim 通信）、`internal/appmenu`（菜单栏）、`internal/openfiles`（把路径变成打开它们的 Ex 命令）、`internal/fontcfg`（哪一种字体生效；`guifont` 的解析）、`internal/gui`（绘制网格的 MyGo 视图）。MyGo 在 `go.mod` 中固定为发行版 v1.0.0-beta.4。
 
 ## 许可证
 

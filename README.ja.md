@@ -167,7 +167,7 @@ CI は、Linux、macOS、Windows で `go vet ./...` と、すべてのパッケ�
 
 CI は `NVIM_BIN` を、ダウンロードした実行ファイルの絶対パスに設定します。実行ファイルがない、または壊れている場合、実際の Neovim のテストはスキップされず、失敗します。ローカルでは、`NVIM_BIN` もなく、`PATH` 上に Neovim もないとき、それらのテストはスキップされます。個々の成功と、理由付きのスキップを含むテストイベントは、ジョブのログと `test-results-*` アーティファクト（`go test -json`）にあります。Windows がスキップするのは、そのファイルシステムが許さない名前でファイルを開くケースだけです。Neovim に対するエスケープの比較は、それらの文字もカバーします。これらの CI のチェックは、物理的な Windows または macOS のマシン上での、ネイティブメニュー、実際の入力メソッド、ジェスチャ、パッケージされたアプリケーションを検証しません。
 
-構成: `internal/grid`（`redraw` イベントからの画面モデル）、`internal/input`（キーと IME を `nvim_input` 記法へ。スクロールイベントをホイールステップへ）、`internal/nvimproc`（nvim を探し、起動し、やり取りする）、`internal/appmenu`（メニューバー）、`internal/openfiles`（パスを、それらを開く Ex コマンドへ）、`internal/fontcfg`（どのフォントが勝つか。`guifont` の解析）、`internal/gui`（グリッドを描く MyGo のビュー）。MyGo は `go.mod` でリリース v0.9.0 に固定しています。
+構成: `internal/grid`（`redraw` イベントからの画面モデル）、`internal/input`（キーと IME を `nvim_input` 記法へ。スクロールイベントをホイールステップへ）、`internal/nvimproc`（nvim を探し、起動し、やり取りする）、`internal/appmenu`（メニューバー）、`internal/openfiles`（パスを、それらを開く Ex コマンドへ）、`internal/fontcfg`（どのフォントが勝つか。`guifont` の解析）、`internal/gui`（グリッドを描く MyGo のビュー）。MyGo は `go.mod` でリリース v1.0.0-beta.4 に固定しています。
 
 ## ライセンス
 

@@ -3,7 +3,7 @@ package fluent
 
 import (
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
+	s "github.com/egoist/mygo/style"
 )
 
 const TitleBarHeight = 32
@@ -27,14 +27,14 @@ func InstallMenu(enabled bool, menu *mygo.Menu, install func(*mygo.Menu)) {
 	}
 }
 
-func titleBarFill(vibrancy, reduceTransparency, dark bool) (bool, ui.Color) {
+func titleBarFill(vibrancy, reduceTransparency, dark bool) (bool, s.Color) {
 	if vibrancy && !reduceTransparency {
-		return false, ui.Color{}
+		return false, s.Color{}
 	}
 	if dark {
-		return true, ui.Color{R: 32, G: 32, B: 32, A: 255}
+		return true, s.RGB(32, 32, 32)
 	}
-	return true, ui.Color{R: 243, G: 243, B: 243, A: 255}
+	return true, s.RGB(243, 243, 243)
 }
 
 func appearanceFrom(background string) mygo.ThemeSource {

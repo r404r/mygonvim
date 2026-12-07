@@ -4,14 +4,15 @@ import (
 	"math"
 	"unicode/utf8"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	xwidth "golang.org/x/text/width"
 
 	"github.com/r404r/mygonvim/internal/grid"
 )
 
-func rgb(n int) ui.Color {
-	return ui.Color{R: uint8(n >> 16), G: uint8(n >> 8), B: uint8(n), A: 255}
+func rgb(n int) mygostyle.Color {
+	return mygostyle.RGB(uint8(n>>16), uint8(n>>8), uint8(n))
 }
 
 // measure sets the cell size for scale: the advance of a wide letter and the
@@ -57,6 +58,7 @@ func (e *Editor) glyphsOf(text string, style uint8) []ui.Glyph {
 // draw paints the whole grid into r. MyGo may call it more than once a frame,
 // so the only effect besides painting is the idempotent resize request.
 func (e *Editor) draw(p *ui.Painter, r ui.Rect) {
+	e.paintCount.Add(1)
 	e.applyPendingFont()
 	e.measure(p.Scale())
 	cols, rows := max(1, int(r.W/e.cw)), max(1, int(r.H/e.ch))
@@ -166,7 +168,7 @@ func (e *Editor) paintRun(p *ui.Painter, r ui.Rect, s *grid.State, row []grid.Ce
 // drawText shapes text and draws each glyph in the cell of its first rune:
 // colsOf[i] is the column, from x, of rune i. The cells fix the positions, not
 // the font's advances, so wide characters and fallback fonts keep the grid.
-func (e *Editor) drawText(p *ui.Painter, text string, colsOf []int, style uint8, x, baseline float32, col ui.Color) {
+func (e *Editor) drawText(p *ui.Painter, text string, colsOf []int, style uint8, x, baseline float32, col mygostyle.Color) {
 	gl := e.glyphsOf(text, style)
 	e.scratch = append(e.scratch[:0], gl...)
 	for i := range e.scratch {
@@ -194,7 +196,7 @@ func (e *Editor) paintCursor(p *ui.Painter, r ui.Rect, s *grid.State) {
 	fg, bg := s.CursorColors()
 	if !e.focused {
 		px := 1 / max(p.Scale(), 1)
-		p.Stroke(box, rgb(bg), 0, px)
+		p.Border(box, rgb(bg), px, 0)
 		return
 	}
 	mi := s.ModeCursor()

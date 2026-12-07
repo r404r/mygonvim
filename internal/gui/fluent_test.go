@@ -12,10 +12,42 @@ import (
 	"github.com/r404r/mygonvim/internal/fontcfg"
 )
 
+// drawnMenu is the open title menu. Tester.Menu reads a system menu, and
+// the Fluent title bar draws its menus in the window.
+func drawnMenu(tt *ui.Tester) []string {
+	tree := tt.Access()
+	if tree == nil {
+		return nil
+	}
+	menu := -1
+	for i, n := range tree.Nodes {
+		if n.Role == ui.RoleMenu {
+			menu = i
+			break
+		}
+	}
+	if menu < 0 {
+		return nil
+	}
+	var out []string
+	for _, n := range tree.Nodes {
+		if n.Parent != menu {
+			continue
+		}
+		switch n.Role {
+		case ui.RoleSeparator:
+			out = append(out, "-")
+		case ui.RoleMenuItem, ui.RoleMenuItemCheckBox, ui.RoleMenuItemRadio:
+			out = append(out, n.Label)
+		}
+	}
+	return out
+}
+
 func fluentEnv(t *testing.T) *env {
 	t.Helper()
 	e := &env{be: &fake{}}
-	bar := &fluent.TitleBar{Items: appmenu.Template("windows", appmenu.Actions{Font: &appmenu.FontMenu{Families: []string{"monospace"}, Sizes: []float32{14}}})}
+	bar := fluent.NewTitleBar(appmenu.Template("windows", appmenu.Actions{Font: &appmenu.FontMenu{Families: []string{"monospace"}, Sizes: []float32{14}}}))
 	e.ed = NewEditor(e.be, Config{FontFamily: "monospace", FontSize: 14, Cols: 80, Rows: 24, Chrome: bar}, Hooks{})
 	e.ed.tr.GOOS = "windows"
 	tt := ui.NewTester(e.ed.View, 800, 480)
@@ -31,7 +63,7 @@ func TestFluentGridResizeOpaqueAndFullScreenLayout(t *testing.T) {
 	e.ed.OnRedraw(ev("default_colors_set", i64(0xffffff, 0x102030, 0xff0000)), ev("grid_cursor_goto", i64(1, 1000, 1000)), ev("flush"))
 	check := func(w, h int, title float32) {
 		t.Helper()
-		e.tt.SetSize(w, h)
+		e.tt.Resize(float32(w), float32(h))
 		e.tt.SetTitleBar(ui.TitleBar{Height: title, Right: 138})
 		e.tt.SetVibrancy(true)
 		e.tt.Frame()
@@ -68,13 +100,13 @@ func TestFluentAltF10AndClipboard(t *testing.T) {
 		e.tt.CodeDown(ui.Alt, code)
 		e.tt.CodeUp(0, code)
 	}
-	if len(e.be.sent()) != 0 || len(e.tt.Menu()) != 0 || !e.tt.Focused("Neovim") {
+	if len(e.be.sent()) != 0 || len(drawnMenu(e.tt)) != 0 || !e.tt.Focused("Neovim") {
 		t.Fatal("Alt changed input, menu or focus")
 	}
 	e.tt.Key(0, ui.KeyF10)
 	e.tt.Key(ui.Alt, ui.KeyA)
-	if !reflect.DeepEqual(e.be.sent(), []string{"<F10>", "<A-a>"}) || len(e.tt.Menu()) != 0 {
-		t.Fatalf("sent=%v menu=%v", e.be.sent(), e.tt.Menu())
+	if !reflect.DeepEqual(e.be.sent(), []string{"<F10>", "<A-a>"}) || len(drawnMenu(e.tt)) != 0 {
+		t.Fatalf("sent=%v menu=%v", e.be.sent(), drawnMenu(e.tt))
 	}
 	e.tt.Key(ui.Ctrl|ui.Shift, ui.KeyC)
 	e.tt.Key(ui.Ctrl|ui.Shift, ui.KeyV)
@@ -103,7 +135,7 @@ func TestFluentMenuCloseRestoresEditorFocus(t *testing.T) {
 			}
 			switch method {
 			case "choice":
-				if err := e.tt.ChooseMenuItem("Open…"); err != nil {
+				if err := e.tt.Click("Open…"); err != nil {
 					t.Fatal(err)
 				}
 			case "click":
@@ -116,16 +148,16 @@ func TestFluentMenuCloseRestoresEditorFocus(t *testing.T) {
 			case "escape":
 				e.tt.Key(0, ui.KeyEscape)
 			case "outside":
-				e.tt.ClickAt(500, 300)
+				e.tt.ClickAt(ui.Point{X: 500, Y: 300})
 			case "outside-title":
-				e.tt.ClickAt(500, 16)
+				e.tt.ClickAt(ui.Point{X: 500, Y: 16})
 			case "switch":
 				r, _ := e.tt.Find("Edit")
-				e.tt.Move(r.X+r.W/2, r.Y+r.H/2)
-				if e.tt.Focused("Neovim") || e.tt.Focused("File") || !reflect.DeepEqual(e.tt.Menu(), []string{"Copy", "Paste"}) {
+				e.tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
+				if e.tt.Focused("Neovim") || e.tt.Focused("File") || !reflect.DeepEqual(drawnMenu(e.tt), []string{"Copy", "Paste"}) {
 					t.Fatal("switched menu did not own focus")
 				}
-				e.tt.ClickAt(500, 300)
+				e.tt.ClickAt(ui.Point{X: 500, Y: 300})
 			}
 			e.tt.Frame()
 			if !e.tt.Focused("Neovim") {
@@ -136,7 +168,7 @@ func TestFluentMenuCloseRestoresEditorFocus(t *testing.T) {
 					t.Fatal("title retained focus: " + title)
 				}
 			}
-			e.tt.TypeKey(0, ui.KeyI, "i")
+			pressType(e.tt, 0, ui.KeyI, "i")
 			e.tt.Key(0, ui.KeyF10)
 			for _, code := range []ui.KeyCode{ui.CodeAltLeft, ui.CodeAltRight} {
 				e.tt.CodeDown(ui.Alt, code)
@@ -145,8 +177,8 @@ func TestFluentMenuCloseRestoresEditorFocus(t *testing.T) {
 			e.tt.Key(ui.Alt, ui.KeyA)
 			e.tt.Key(ui.Ctrl|ui.Shift, ui.KeyC)
 			e.tt.Key(ui.Ctrl|ui.Shift, ui.KeyV)
-			if got := e.be.sent(); !reflect.DeepEqual(got, []string{"i", "<F10>", "<A-a>"}) || len(e.tt.Menu()) != 0 || e.be.copies != 1 || pastes != 1 {
-				t.Fatalf("after %s keys=%v menu=%v copy=%d paste=%d", method, got, e.tt.Menu(), e.be.copies, pastes)
+			if got := e.be.sent(); !reflect.DeepEqual(got, []string{"i", "<F10>", "<A-a>"}) || len(drawnMenu(e.tt)) != 0 || e.be.copies != 1 || pastes != 1 {
+				t.Fatalf("after %s keys=%v menu=%v copy=%d paste=%d", method, got, drawnMenu(e.tt), e.be.copies, pastes)
 			}
 		})
 	}
@@ -159,6 +191,63 @@ func TestStandardClipboardKeysStillUseExistingPath(t *testing.T) {
 	e.tt.Key(ui.Ctrl|ui.Shift, ui.KeyV)
 	if e.be.copies != 0 || !reflect.DeepEqual(e.be.sent(), []string{"<C-C>", "<C-V>"}) {
 		t.Fatalf("standard path changed: %v", e.be.sent())
+	}
+}
+
+func TestTitleBarItemsSetAfterTheView(t *testing.T) {
+	e := &env{be: &fake{}}
+	bar := fluent.NewTitleBar(nil)
+	e.ed = NewEditor(e.be, Config{FontFamily: "monospace", FontSize: 14, Cols: 80, Rows: 24, Chrome: bar}, Hooks{})
+	e.ed.tr.GOOS = "windows"
+	e.tt = ui.NewTester(e.ed.View, 800, 480)
+	e.tt.SetTitleBar(ui.TitleBar{Height: 32, Right: 138})
+	e.tt.SetFocused(true)
+	e.tt.Frame()
+	if e.tt.HasText("File") {
+		t.Fatal("titles were drawn before SetItems")
+	}
+	bar.SetItems(appmenu.Template("windows", appmenu.Actions{Font: &appmenu.FontMenu{Families: []string{"monospace"}, Sizes: []float32{14}}}))
+	e.tt.Frame()
+	if err := e.tt.Click("File"); err != nil {
+		t.Fatal(err)
+	}
+	if !menuHas(drawnMenu(e.tt), "Open…") {
+		t.Fatalf("menu after SetItems: %v", drawnMenu(e.tt))
+	}
+	e.tt.Key(0, ui.KeyEscape)
+	e.tt.Frame()
+	if !e.tt.Focused("Neovim") || len(drawnMenu(e.tt)) != 0 {
+		t.Fatalf("after Escape focus=%v menu=%v", e.tt.Focused("Neovim"), drawnMenu(e.tt))
+	}
+}
+
+func menuHas(items []string, label string) bool {
+	for _, item := range items {
+		if item == label {
+			return true
+		}
+	}
+	return false
+}
+
+func TestBackgroundArrivingBeforeTheView(t *testing.T) {
+	e := &env{be: &fake{}}
+	var got []string
+	e.ed = NewEditor(e.be, Config{
+		FontFamily: "monospace", FontSize: 14, Cols: 80, Rows: 24,
+		Chrome: fluent.NewTitleBar(nil),
+	}, Hooks{ApplyAppearance: func(s string) { got = append(got, s) }})
+	e.ed.OnRedraw(ev("option_set", []any{"background", "dark"}))
+	if len(got) != 0 {
+		t.Fatal("appearance ran before the view existed")
+	}
+	e.tt = ui.NewTester(e.ed.View, 800, 480)
+	if len(got) != 1 || got[0] != "dark" {
+		t.Fatalf("first frame applied %v, want [dark]", got)
+	}
+	e.tt.Frame()
+	if len(got) != 1 {
+		t.Fatalf("another frame applied %v", got)
 	}
 }
 
@@ -219,7 +308,7 @@ func TestFluentGuifontKeepsSharedMenuChecks(t *testing.T) {
 	e := fluentEnv(t)
 	fm := &appmenu.FontMenu{Families: []string{"monospace", "serif"}, Sizes: []float32{12, 18}, Family: "monospace", Size: 12}
 	menu := mygo.NewMenu(appmenu.Template("windows", appmenu.Actions{Font: fm}))
-	e.ed.cfg.Chrome.Items = menu.Items()
+	e.ed.cfg.Chrome.SetItems(menu.Items())
 	e.ed.hooks.FontChanged = func(c fontcfg.Choice) { appmenu.SyncFont(menu, fm, fontcfg.FirstFamily(c.Family), c.Size) }
 	e.ed.SetDefaultGuiFont("")
 	setGuiFont(e, "serif:h18")
@@ -230,16 +319,16 @@ func TestFluentGuifontKeepsSharedMenuChecks(t *testing.T) {
 	if !menu.ItemByID(appmenu.IDFontFamily+"serif").IsChecked() || menu.ItemByID(appmenu.IDFontFamily+"monospace").IsChecked() || !menu.ItemByID(appmenu.IDFontSize+"18").IsChecked() {
 		t.Fatal("guifont did not update shared checks")
 	}
-	if !reflect.DeepEqual(e.tt.Menu(), []string{"Family", "Size"}) {
-		t.Fatalf("Font=%v", e.tt.Menu())
+	if !reflect.DeepEqual(drawnMenu(e.tt), []string{"Family", "Size"}) {
+		t.Fatalf("Font=%v", drawnMenu(e.tt))
 	}
 }
 
 func TestFluentPointerWheelAndCaretUseEditorOrigin(t *testing.T) {
 	e := fluentEnv(t)
 	x, y := float32(2.5)*e.ed.cw, 32+float32(3.5)*e.ed.ch
-	e.tt.ClickAt(x, y)
-	e.tt.Wheel(x, y, 0, -1)
+	e.tt.ClickAt(ui.Point{X: x, Y: y})
+	e.tt.Wheel(ui.Point{X: x, Y: y}, 0, -1, false, 0)
 	got := e.mouse()
 	if len(got) != 3 || got[0] != (mouseCall{"left", "press", "", 3, 2}) || got[1] != (mouseCall{"left", "release", "", 3, 2}) || got[2].button != "wheel" || got[2].row != 3 || got[2].col != 2 {
 		t.Fatalf("editor coordinates=%v", got)

@@ -8,8 +8,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func scroll(dx, dy float32, precise bool, mods ui.Modifiers, at time.Time) ui.InputEvent {
-	return ui.InputEvent{Kind: ui.InputScroll, DX: dx, DY: dy, Precise: precise, Mods: mods, Time: at}
+func scroll(dx, dy float32, precise bool, mods ui.Modifiers) ui.ScrollEvent {
+	return ui.ScrollEvent{DX: dx, DY: dy, Precise: precise, Mods: mods}
 }
 
 func actions(steps []Step) string {
@@ -40,7 +40,7 @@ func TestMouseWheelNotchIsOneStepPerSystem(t *testing.T) {
 		{"linux", 50, "d", "down"},
 	} {
 		w := &Wheel{GOOS: c.goos}
-		got := w.Steps(scroll(0, c.dy, false, 0, t0), 8, 16)
+		got := w.Steps(scroll(0, c.dy, false, 0), 8, 16, t0)
 		if actions(got) != c.want {
 			t.Errorf("%s dy=%v: steps %q, want %q", c.goos, c.dy, actions(got), c.want)
 		}
@@ -52,14 +52,14 @@ func TestMouseWheelNotchIsOneStepPerSystem(t *testing.T) {
 
 func TestHorizontalWheel(t *testing.T) {
 	w := &Wheel{GOOS: "darwin"}
-	if got := actions(w.Steps(scroll(40, 0, false, 0, t0), 8, 16)); got != "r" {
+	if got := actions(w.Steps(scroll(40, 0, false, 0), 8, 16, t0)); got != "r" {
 		t.Errorf("DX>0 gave %q, want one right", got)
 	}
-	if got := actions(w.Steps(scroll(-80, 0, false, 0, t0), 8, 16)); got != "ll" {
+	if got := actions(w.Steps(scroll(-80, 0, false, 0), 8, 16, t0)); got != "ll" {
 		t.Errorf("DX=-80 gave %q, want two left", got)
 	}
 	// Both axes in one event: vertical first.
-	if got := actions(w.Steps(scroll(40, 40, false, 0, t0), 8, 16)); got != "dr" {
+	if got := actions(w.Steps(scroll(40, 40, false, 0), 8, 16, t0)); got != "dr" {
 		t.Errorf("diagonal gave %q, want down then right", got)
 	}
 }
@@ -67,14 +67,11 @@ func TestHorizontalWheel(t *testing.T) {
 func TestNoDeltaNoSteps(t *testing.T) {
 	w := &Wheel{GOOS: "darwin"}
 	for _, precise := range []bool{false, true} {
-		if got := w.Steps(scroll(0, 0, precise, 0, t0), 8, 16); len(got) != 0 {
+		if got := w.Steps(scroll(0, 0, precise, 0), 8, 16, t0); len(got) != 0 {
 			t.Errorf("precise=%v: zero delta gave %v", precise, got)
 		}
 	}
-	if got := w.Steps(ui.InputEvent{Kind: ui.InputText, Text: "a"}, 8, 16); got != nil {
-		t.Errorf("a text event gave %v", got)
-	}
-	if got := w.Steps(scroll(0, 40, false, 0, t0), 0, 0); got != nil {
+	if got := w.Steps(scroll(0, 40, false, 0), 0, 0, t0); got != nil {
 		t.Errorf("unknown cell size gave %v", got)
 	}
 }
@@ -86,7 +83,7 @@ func TestTouchpadAccumulatesToOneStepPerThreeLines(t *testing.T) {
 	var total int
 	var steps []Step
 	for i := 0; i < 20; i++ {
-		got := w.Steps(scroll(0, 5, true, 0, t0.Add(time.Duration(i)*16*time.Millisecond)), cw, ch)
+		got := w.Steps(scroll(0, 5, true, 0), cw, ch, t0.Add(time.Duration(i)*16*time.Millisecond))
 		if len(got) > 0 && total+len(got) > 0 && i < 9 {
 			t.Fatalf("event %d (%d DIPs so far) already sent %v", i, (i+1)*5, got)
 		}
@@ -106,65 +103,65 @@ func TestTouchpadAccumulatesToOneStepPerThreeLines(t *testing.T) {
 
 func TestTouchpadBigDeltaGivesSeveralSteps(t *testing.T) {
 	w := &Wheel{GOOS: "darwin"}
-	if got := actions(w.Steps(scroll(0, -150, true, 0, t0), 8, 16)); got != "uuu" {
+	if got := actions(w.Steps(scroll(0, -150, true, 0), 8, 16, t0)); got != "uuu" {
 		t.Errorf("-150 DIPs gave %q, want three ups (3 x 48)", got)
 	}
 	// 150 - 144 = 6 left over, in the same direction: 42 more finish a step.
-	if got := actions(w.Steps(scroll(0, -42, true, 0, t0.Add(10*time.Millisecond)), 8, 16)); got != "u" {
+	if got := actions(w.Steps(scroll(0, -42, true, 0), 8, 16, t0.Add(10*time.Millisecond))); got != "u" {
 		t.Errorf("the carried 6 DIPs plus 42 gave %q, want one up", got)
 	}
 }
 
 func TestTouchpadStepSizeFollowsCellSize(t *testing.T) {
 	w := &Wheel{GOOS: "darwin"}
-	if got := actions(w.Steps(scroll(0, 40, true, 0, t0), 8, 20)); got != "" { // 3 x 20 = 60
+	if got := actions(w.Steps(scroll(0, 40, true, 0), 8, 20, t0)); got != "" { // 3 x 20 = 60
 		t.Errorf("40 DIPs with 20 DIP lines gave %q, want none", got)
 	}
 	w = &Wheel{GOOS: "darwin"}
-	if got := actions(w.Steps(scroll(0, 60, true, 0, t0), 8, 20)); got != "d" {
+	if got := actions(w.Steps(scroll(0, 60, true, 0), 8, 20, t0)); got != "d" {
 		t.Errorf("60 DIPs with 20 DIP lines gave %q, want one", got)
 	}
 	w = &Wheel{GOOS: "darwin"}
-	if got := actions(w.Steps(scroll(48, 0, true, 0, t0), 8, 20)); got != "r" { // 6 x 8 = 48
+	if got := actions(w.Steps(scroll(48, 0, true, 0), 8, 20, t0)); got != "r" { // 6 x 8 = 48
 		t.Errorf("48 DIPs across with 8 DIP columns gave %q, want one right", got)
 	}
 }
 
 func TestTouchpadReversalDropsTheCarriedPixels(t *testing.T) {
 	w := &Wheel{GOOS: "darwin"}
-	w.Steps(scroll(0, 40, true, 0, t0), 8, 16) // 40 of 48 carried
+	w.Steps(scroll(0, 40, true, 0), 8, 16, t0) // 40 of 48 carried
 	// Back the other way: -20 must not cancel against the carried +40 and
 	// must not be late either; it starts over from zero.
-	if got := actions(w.Steps(scroll(0, -20, true, 0, t0.Add(10*time.Millisecond)), 8, 16)); got != "" {
+	if got := actions(w.Steps(scroll(0, -20, true, 0), 8, 16, t0.Add(10*time.Millisecond))); got != "" {
 		t.Errorf("-20 after +40 gave %q, want none", got)
 	}
-	if got := actions(w.Steps(scroll(0, -28, true, 0, t0.Add(20*time.Millisecond)), 8, 16)); got != "u" {
+	if got := actions(w.Steps(scroll(0, -28, true, 0), 8, 16, t0.Add(20*time.Millisecond))); got != "u" {
 		t.Errorf("-48 in all after the reversal gave %q, want one up", got)
 	}
 }
 
 func TestTouchpadPauseForgetsTheCarriedPixels(t *testing.T) {
 	w := &Wheel{GOOS: "darwin"}
-	w.Steps(scroll(0, 40, true, 0, t0), 8, 16)
-	if got := actions(w.Steps(scroll(0, 10, true, 0, t0.Add(2*time.Second)), 8, 16)); got != "" {
+	w.Steps(scroll(0, 40, true, 0), 8, 16, t0)
+	if got := actions(w.Steps(scroll(0, 10, true, 0), 8, 16, t0.Add(2*time.Second))); got != "" {
 		t.Errorf("10 DIPs after a pause gave %q; the 40 from long ago must not count", got)
 	}
 	// Within the gap the carried pixels still count.
 	w = &Wheel{GOOS: "darwin"}
-	w.Steps(scroll(0, 40, true, 0, t0), 8, 16)
-	if got := actions(w.Steps(scroll(0, 10, true, 0, t0.Add(100*time.Millisecond)), 8, 16)); got != "d" {
+	w.Steps(scroll(0, 40, true, 0), 8, 16, t0)
+	if got := actions(w.Steps(scroll(0, 10, true, 0), 8, 16, t0.Add(100*time.Millisecond))); got != "d" {
 		t.Errorf("10 DIPs shortly after 40 gave %q, want one", got)
 	}
 }
 
 func TestTouchpadAxesAccumulateSeparately(t *testing.T) {
 	w := &Wheel{GOOS: "darwin"}
-	w.Steps(scroll(30, 30, true, 0, t0), 8, 16)
-	got := w.Steps(scroll(18, 0, true, 0, t0.Add(10*time.Millisecond)), 8, 16)
+	w.Steps(scroll(30, 30, true, 0), 8, 16, t0)
+	got := w.Steps(scroll(18, 0, true, 0), 8, 16, t0.Add(10*time.Millisecond))
 	if actions(got) != "r" {
 		t.Errorf("x: 30+18 gave %q, want one right", actions(got))
 	}
-	got = w.Steps(scroll(0, 18, true, 0, t0.Add(20*time.Millisecond)), 8, 16)
+	got = w.Steps(scroll(0, 18, true, 0), 8, 16, t0.Add(20*time.Millisecond))
 	if actions(got) != "d" {
 		t.Errorf("y: 30+18 gave %q, want one down", actions(got))
 	}
@@ -172,19 +169,19 @@ func TestTouchpadAxesAccumulateSeparately(t *testing.T) {
 
 func TestMouseWheelEventClearsTouchpadRemainder(t *testing.T) {
 	w := &Wheel{GOOS: "darwin"}
-	w.Steps(scroll(0, 40, true, 0, t0), 8, 16)
-	w.Steps(scroll(0, 40, false, 0, t0.Add(time.Millisecond)), 8, 16)
-	if got := actions(w.Steps(scroll(0, 10, true, 0, t0.Add(2*time.Millisecond)), 8, 16)); got != "" {
+	w.Steps(scroll(0, 40, true, 0), 8, 16, t0)
+	w.Steps(scroll(0, 40, false, 0), 8, 16, t0.Add(time.Millisecond))
+	if got := actions(w.Steps(scroll(0, 10, true, 0), 8, 16, t0.Add(2*time.Millisecond))); got != "" {
 		t.Errorf("remainder survived a mouse wheel notch: %q", got)
 	}
 }
 
 func TestHugeDeltaIsCapped(t *testing.T) {
 	w := &Wheel{GOOS: "darwin"}
-	if got := len(w.Steps(scroll(0, 1e6, true, 0, t0), 8, 16)); got != maxStepsPerEvent {
+	if got := len(w.Steps(scroll(0, 1e6, true, 0), 8, 16, t0)); got != maxStepsPerEvent {
 		t.Errorf("a huge touchpad delta gave %d steps, want the cap %d", got, maxStepsPerEvent)
 	}
-	if got := len(w.Steps(scroll(0, 1e6, false, 0, t0), 8, 16)); got != maxStepsPerEvent {
+	if got := len(w.Steps(scroll(0, 1e6, false, 0), 8, 16, t0)); got != maxStepsPerEvent {
 		t.Errorf("a huge wheel delta gave %d steps, want the cap %d", got, maxStepsPerEvent)
 	}
 }
@@ -202,11 +199,11 @@ func TestModifierStrings(t *testing.T) {
 		}
 	}
 	w := &Wheel{GOOS: "darwin"}
-	got := w.Steps(scroll(0, 40, false, ui.Shift|ui.Alt, t0), 8, 16)
+	got := w.Steps(scroll(0, 40, false, ui.Shift|ui.Alt), 8, 16, t0)
 	if !reflect.DeepEqual(got, []Step{{"down", "SA"}}) {
 		t.Errorf("modifiers not carried onto the step: %v", got)
 	}
-	got = w.Steps(scroll(0, 48, true, ui.Ctrl, t0), 8, 16)
+	got = w.Steps(scroll(0, 48, true, ui.Ctrl), 8, 16, t0)
 	if !reflect.DeepEqual(got, []Step{{"down", "C"}}) {
 		t.Errorf("modifiers not carried onto a touchpad step: %v", got)
 	}

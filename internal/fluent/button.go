@@ -1,24 +1,33 @@
 package fluent
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 type shadow struct {
 	blur  float32
-	color ui.Color
+	color s.Color
 }
 
 type buttonFace struct {
-	fill, text   ui.Color
+	fill, text   s.Color
 	outer, inner shadow
 }
 
 type palette struct {
 	normal, hover, pressed, disabled buttonFace
-	inactiveText, focus              ui.Color
+	inactiveText, focus              s.Color
 	inactiveShadow                   shadow
 }
 
-func rgba(r, g, b, a uint8) ui.Color { return ui.Color{R: r, G: g, B: b, A: a} }
+func rgba(r, g, b, a uint8) s.Color {
+	return s.Hex("#" + hexByte(r) + hexByte(g) + hexByte(b) + hexByte(a))
+}
+
+func hexByte(v uint8) string { return string(hexDigits[v>>4]) + string(hexDigits[v&0xf]) }
+
+const hexDigits = "0123456789abcdef"
 
 // All colors use byte alpha; shadow offsets are (0, 1) DIP with zero spread.
 var buttonPalettes = [2]palette{
@@ -38,7 +47,7 @@ var buttonPalettes = [2]palette{
 	},
 }
 
-func buttonStyle(dark, active, hovered, pressed, disabled bool) (buttonFace, ui.Color) {
+func buttonStyle(dark, active, hovered, pressed, disabled bool) (buttonFace, s.Color) {
 	i := 0
 	if dark {
 		i = 1
@@ -63,16 +72,39 @@ func buttonStyle(dark, active, hovered, pressed, disabled bool) (buttonFace, ui.
 	return f, p.focus
 }
 
-// StyleButton preserves the control's label, padding and action.
-func StyleButton(c *ui.Context, b ui.Element) ui.Element {
-	f, focus := buttonStyle(c.Theme().Dark, c.WindowActive(), b.Hovered(), b.Pressed(), b.IsDisabled())
-	b.Radius(4).Background(f.fill).TextColor(f.text).NoShadow().Border(0, ui.Color{}).DimDisabled(false)
+func faceAttrs(f buttonFace) s.Attr {
+	var list []s.BoxShadow
 	if f.outer.color.A != 0 {
-		b.Shadow(0, 1, f.outer.blur, 0, f.outer.color)
+		list = append(list, s.BoxShadow{Y: 1, Blur: f.outer.blur, Color: f.outer.color})
 	}
 	if f.inner.color.A != 0 {
-		b.InsetShadow(0, 1, f.inner.blur, 0, f.inner.color)
+		list = append(list, s.BoxShadow{Y: 1, Blur: f.inner.blur, Color: f.inner.color, Inset: true})
 	}
-	b.FocusRing(!b.IsDisabled()).FocusRingColor(focus).FocusRingOffset(-2)
+	shadow := s.Shadow(s.BoxShadow{})
+	if len(list) > 0 {
+		shadow = s.Shadow(list[0], list[1:]...)
+	}
+	return s.Of(s.Background(f.fill), s.TextColor(f.text), shadow)
+}
+
+// StyleButton preserves the control's label, padding and action.
+// A caller that disabled the button clears the focus ring after this returns.
+func StyleButton(b ui.Element) ui.Element {
+	c := ui.Current()
+	active := c.WindowActive()
+	b.Style(s.Radius(4), s.BorderWidth(0), s.Dynamic(func() s.Attr {
+		dark := c.Theme().Dark
+		on := active.Get()
+		base, _ := buttonStyle(dark, on, false, false, false)
+		hover, _ := buttonStyle(dark, on, true, false, false)
+		pressed, _ := buttonStyle(dark, on, true, true, false)
+		disabled, _ := buttonStyle(dark, on, false, false, true)
+		return s.Of(faceAttrs(base), s.Hover(faceAttrs(hover)), s.Pressed(faceAttrs(pressed)), s.Disabled(faceAttrs(disabled)))
+	}))
+	b.DimDisabled(false).FocusRing(true).FocusRingOffset(-2)
+	ui.Effect(func() {
+		_, focus := buttonStyle(c.Theme().Dark, true, false, false, false)
+		b.FocusRingColor(focus)
+	})
 	return b
 }
