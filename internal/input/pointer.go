@@ -20,12 +20,12 @@ type Pointer struct {
 }
 
 // Handle translates a pointer event at a clamped grid cell. Like MyGo, it tracks
-// one gesture: a new Down releases any sent press before starting another, even
+// one gesture: a new press releases any sent press before starting another, even
 // for the same button. That release uses the current clamped cell and modifiers.
 // A disabled press suppresses its gesture; a sent press gets its release even
 // after mouse_off or cancellation. The bool takes the event so MyGo delivers
 // the captured gesture outside the editor's bounds.
-func (p *Pointer) Handle(ev ui.InputEvent, row, col int, enabled bool) ([]MouseEvent, bool) {
+func (p *Pointer) Handle(ev ui.PointerEvent, row, col int, enabled bool) ([]MouseEvent, bool) {
 	buttons := [...]string{"left", "right", "middle"}
 	if ev.Button < 0 || ev.Button >= len(buttons) {
 		return nil, false
@@ -36,9 +36,8 @@ func (p *Pointer) Handle(ev ui.InputEvent, row, col int, enabled bool) ([]MouseE
 		events = append(events, MouseEvent{buttons[button], action, Modifier(ev.Mods), row, col})
 	}
 	action := ""
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	switch ev.Kind {
-	case ui.InputPointerDown:
+	case ui.PointerPress:
 		if g.sent {
 			emit(p.button, "release")
 		}
@@ -47,7 +46,7 @@ func (p *Pointer) Handle(ev ui.InputEvent, row, col int, enabled bool) ([]MouseE
 		if enabled {
 			action = "press"
 		}
-	case ui.InputPointerMove:
+	case ui.PointerMove:
 		if !g.held || ev.Button != p.button {
 			return nil, false
 		}
@@ -55,7 +54,7 @@ func (p *Pointer) Handle(ev ui.InputEvent, row, col int, enabled bool) ([]MouseE
 			action = "drag"
 			g.row, g.col = row, col
 		}
-	case ui.InputPointerUp:
+	case ui.PointerRelease, ui.PointerCancel:
 		if !g.held || ev.Button != p.button {
 			return nil, false
 		}

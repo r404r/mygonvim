@@ -234,7 +234,7 @@ func start(opts options) (*startup, io.Closer) {
 	cfg := gui.Config{FontFamily: opts.font, FontSize: float32(opts.fontSize), SavedFont: saved, Cols: 100, Rows: 32}
 	fluentChrome := fluent.UseChrome(runtime.GOOS, fluent.WindowsBuild())
 	if fluentChrome {
-		cfg.Chrome = &fluent.TitleBar{}
+		cfg.Chrome = fluent.NewTitleBar(nil)
 	}
 	var win atomic.Pointer[mygo.Window]
 	var menu *mygo.Menu
@@ -260,7 +260,6 @@ func start(opts options) (*startup, io.Closer) {
 		},
 		Invalidate: func() {
 			if w := win.Load(); w != nil {
-				// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 				w.Invalidate()
 			}
 		},
@@ -329,7 +328,8 @@ func start(opts options) (*startup, io.Closer) {
 		Edit: func(command string) { ed.EditCommand(command) },
 	}))
 	if cfg.Chrome != nil {
-		cfg.Chrome.Items, cfg.Chrome.Window = menu.Items(), w
+		cfg.Chrome.SetItems(menu.Items())
+		cfg.Chrome.Window = w
 	}
 	fluent.InstallMenu(fluentChrome, menu, mygo.App.SetMenu)
 	// Files dropped from Finder or Explorer open in Neovim.

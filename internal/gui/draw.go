@@ -12,8 +12,7 @@ import (
 )
 
 func rgb(n int) mygostyle.Color {
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-	return mygostyle.Color{R: uint8(n >> 16), G: uint8(n >> 8), B: uint8(n), A: 255}
+	return mygostyle.RGB(uint8(n>>16), uint8(n>>8), uint8(n))
 }
 
 // measure sets the cell size for scale: the advance of a wide letter and the

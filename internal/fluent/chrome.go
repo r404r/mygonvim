@@ -32,11 +32,9 @@ func titleBarFill(vibrancy, reduceTransparency, dark bool) (bool, s.Color) {
 		return false, s.Color{}
 	}
 	if dark {
-		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-		return true, s.Color{R: 32, G: 32, B: 32, A: 255}
+		return true, s.RGB(32, 32, 32)
 	}
-	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-	return true, s.Color{R: 243, G: 243, B: 243, A: 255}
+	return true, s.RGB(243, 243, 243)
 }
 
 func appearanceFrom(background string) mygo.ThemeSource {

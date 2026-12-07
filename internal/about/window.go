@@ -17,7 +17,7 @@ type Window interface {
 	Invalidate()
 	Close()
 }
-type Factory func(view func(*ui.Context), closed func()) Window
+type Factory func(view func(), closed func()) Window
 
 type Controller struct {
 	Fluent    bool
@@ -32,32 +32,51 @@ type Controller struct {
 }
 
 type viewModel struct {
-	fluent       bool
-	process      Process
-	icon         ui.ImageSource
-	paths        []Path
-	nvim, status string
-	services     Services
-	dispatch     func(func())
-	invalidate   func()
-	close        func()
+	fluent     bool
+	process    *ui.Signal[Process]
+	icon       ui.ImageSource
+	paths      *ui.Signal[[]Path]
+	nvim       *ui.Signal[string]
+	status     *ui.Signal[string]
+	services   Services
+	dispatch   func(func())
+	invalidate func()
+	close      func()
+}
+
+func (m *viewModel) ensure() {
+	if m.nvim == nil {
+		m.nvim = ui.NewSignal("Loading…")
+	}
+	if m.status == nil {
+		m.status = ui.NewSignal("")
+	}
+	if m.process == nil {
+		m.process = ui.NewSignal(Process{})
+	}
+	if m.paths == nil {
+		m.paths = ui.NewSignalFunc[[]Path](nil, nil)
+	}
 }
 
 // UpdateProcess runs on the UI thread, including while About is already open.
 func (c *Controller) UpdateProcess(p Process) {
 	c.Process = p
 	if m := c.model; m != nil {
-		m.process = p
-		for i := range m.paths {
-			switch m.paths[i].Label {
+		m.ensure()
+		m.process.Set(p)
+		paths := append([]Path(nil), m.paths.Peek()...)
+		for i := range paths {
+			switch paths[i].Label {
 			case settingsLabel:
-				m.paths[i].Value = p.Settings
+				paths[i].Value = p.Settings
 			case logLabel:
-				m.paths[i].Value = p.Log
+				paths[i].Value = p.Log
 			case nvimLabel:
-				m.paths[i].Value = p.Nvim
+				paths[i].Value = p.Nvim
 			}
 		}
+		m.paths.Set(paths)
 		m.invalidate()
 	}
 }
@@ -70,12 +89,15 @@ func (c *Controller) Open() {
 		c.window.Focus()
 		return
 	}
-	m := &viewModel{fluent: c.Fluent, process: c.Process, icon: c.Icon, nvim: "Loading…", services: c.Services, dispatch: c.Dispatch}
+	m := &viewModel{fluent: c.Fluent, icon: c.Icon, services: c.Services, dispatch: c.Dispatch}
+	m.ensure()
+	m.process.Set(c.Process)
+	m.nvim.Set("Loading…")
 	loading := Info{Errors: map[string]string{}}
 	for _, key := range []string{"config", "data", "state", "cache"} {
 		loading.Errors[key] = "Loading…"
 	}
-	m.paths = Paths(c.Process, loading, os.Stat)
+	m.paths.Set(Paths(c.Process, loading, os.Stat))
 	c.model = m
 	w := c.NewWindow(m.view, func() { c.window = nil; c.model = nil })
 	c.window = w
@@ -97,14 +119,15 @@ func (c *Controller) Open() {
 			if c.model != m {
 				return
 			}
-			m.nvim = info.Version
-			if m.nvim == "" {
-				m.nvim = "Unavailable"
+			version := info.Version
+			if version == "" {
+				version = "Unavailable"
 				if err != nil {
-					m.nvim += ": " + err.Error()
+					version += ": " + err.Error()
 				}
 			}
-			m.paths = paths
+			m.nvim.Set(version)
+			m.paths.Set(paths)
 			c.UpdateProcess(c.Process)
 		})
 	}()
@@ -113,7 +136,7 @@ func (c *Controller) Open() {
 func (m *viewModel) act(action string, path Path) {
 	go func() {
 		status := m.services.Act(action, path)
-		m.dispatch(func() { m.status = status; m.invalidate() })
+		m.dispatch(func() { m.ensure(); m.status.Set(status); m.invalidate() })
 	}()
 }
 
@@ -121,9 +144,10 @@ func (m *viewModel) link(url string) {
 	go func() {
 		err := m.services.OpenExternal(url)
 		m.dispatch(func() {
-			m.status = "Opened browser."
+			m.ensure()
+			m.status.Set("Opened browser.")
 			if err != nil {
-				m.status = "Open link failed: " + err.Error()
+				m.status.Set("Open link failed: " + err.Error())
 			}
 			m.invalidate()
 		})
@@ -131,17 +155,19 @@ func (m *viewModel) link(url string) {
 }
 
 func (m *viewModel) view() {
-	c := ui.Current()
-	// TODO(mygo 1.0): c.OnWindowShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown
-	c.OnWindowShortcut(0, ui.KeyEscape, m.close)
+	m.ensure()
+	ui.Shortcut(0, ui.KeyEscape, func() {
+		if m.close != nil {
+			m.close()
+		}
+	})
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20), s.Gap(10)).Children(func() {
 		ui.Row().Style(s.Gap(16)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if m.icon != nil {
-				ui.Image(m.icon).Size(72, 72)
+				ui.Image(func() ui.ImageSource { return m.icon }).Style(s.Width(72), s.Height(72))
 			}
 			ui.Column().Style(s.Gap(4)).Children(func() {
-				ui.Text("MyGoNVim "+m.process.Version).Style(s.FontSize(22), s.FontWeight(s.Bold))
+				ui.Text(func() string { return "MyGoNVim " + m.process.Get().Version }).Style(s.FontSize(22), s.FontWeight(s.Bold))
 				ui.Text("Author: r404r")
 				ui.Text("MIT · Copyright (c) 2026 r404r")
 			})
@@ -151,17 +177,18 @@ func (m *viewModel) view() {
 			m.button("License").OnClick(func() { m.link(LicenseURL) })
 		})
 		ui.Text(Website).Selectable()
-		portable := "No"
-		if m.process.Portable {
-			portable = "Yes"
-		}
-		ui.Text("Portable mode: " + portable)
-		ui.Text("Login shell environment: " + m.process.LoginEnv).Style(s.Width(s.Fill)).Selectable()
-		ui.Text("Neovim: " + m.nvim).Style(s.Width(s.Fill)).Selectable()
+		ui.Text(func() string {
+			portable := "No"
+			if m.process.Get().Portable {
+				portable = "Yes"
+			}
+			return "Portable mode: " + portable
+		})
+		ui.Text(func() string { return "Login shell environment: " + m.process.Get().LoginEnv }).Style(s.Width(s.Fill)).Selectable()
+		ui.Text(func() string { return "Neovim: " + m.nvim.Get() }).Style(s.Width(s.Fill)).Selectable()
 		ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(14)).Children(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				for _, p := range m.paths {
+				ui.For(m.paths, func(p Path) string { return p.Label }, func(p Path) {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 						ui.Text(p.Label).Style(s.FontWeight(s.Bold))
 						value := p.Value
@@ -185,7 +212,7 @@ func (m *viewModel) view() {
 							})
 						}
 					})
-				}
+				})
 			})
 		})
 		ui.Text(m.status).Style(s.Width(s.Fill)).Selectable()

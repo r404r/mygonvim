@@ -44,7 +44,7 @@ type Step struct {
 // Wheel turns MyGo's scroll events into wheel steps for Neovim. Main thread
 // only.
 //
-// A mouse wheel (ui.InputEvent.Precise false) gives one step per notch, a few
+// A mouse wheel (ScrollEvent.Precise false) gives one step per notch, a few
 // more when the system accelerates a fast turn. A touchpad (Precise) gives
 // pixels: they build up until they reach what one Neovim step scrolls, three
 // lines or six columns, and each time they do a step goes out, so that the
@@ -64,21 +64,23 @@ type Wheel struct {
 // NewWheel returns a Wheel for this system.
 func NewWheel() *Wheel { return &Wheel{GOOS: runtime.GOOS} }
 
-// Steps reads one InputScroll event. cellW and cellH are the size of a cell in
-// DIPs. Vertical steps come first, then horizontal ones.
-func (w *Wheel) Steps(ev ui.InputEvent, cellW, cellH float32) []Step {
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-	if ev.Kind != ui.InputScroll || cellW <= 0 || cellH <= 0 {
+// Steps reads one scroll. cellW and cellH are the size of a cell in DIPs.
+// at is when the scroll happened: a touchpad that pauses longer than gap
+// forgets the pixels it had carried. Vertical steps come first, then
+// horizontal ones. A scroll with no movement, or an unknown cell size,
+// sends nothing.
+func (w *Wheel) Steps(ev ui.ScrollEvent, cellW, cellH float32, at time.Time) []Step {
+	if cellW <= 0 || cellH <= 0 {
 		return nil
 	}
 	mod := Modifier(ev.Mods)
 	var out []Step
 	if ev.Precise {
-		if !w.last.IsZero() && !ev.Time.IsZero() && ev.Time.Sub(w.last) > gap {
+		if !w.last.IsZero() && !at.IsZero() && at.Sub(w.last) > gap {
 			w.accX, w.accY = 0, 0
 		}
-		if !ev.Time.IsZero() {
-			w.last = ev.Time
+		if !at.IsZero() {
+			w.last = at
 		}
 		var n int
 		n, w.accY = takeSteps(w.accY, float64(ev.DY), LinesPerStep*float64(cellH))

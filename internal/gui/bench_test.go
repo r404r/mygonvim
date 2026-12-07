@@ -36,14 +36,6 @@ func BenchmarkIdleFrame(b *testing.B) {
 	}
 }
 
-// requestGridPaint asks for the grid to be drawn again. On this version a
-// frame always draws; the hook is what a flush calls.
-func (e *Editor) requestGridPaint() {
-	if e.hooks.Invalidate != nil {
-		e.hooks.Invalidate()
-	}
-}
-
 func fullScreenBench(b *testing.B) (*Editor, *ui.Tester) {
 	b.Helper()
 	be := &fake{}
