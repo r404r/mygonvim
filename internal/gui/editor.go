@@ -100,6 +100,7 @@ type Editor struct {
 	reqCols           int // the grid last asked of Neovim
 	reqRows           int
 	focused           bool
+	paintCount        atomic.Uint64 // times draw has run; tests require a painted frame
 	shaped            map[shapeKey][]ui.Glyph
 	scratch           []ui.Glyph
 	txt               []byte
