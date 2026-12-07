@@ -68,8 +68,7 @@ func TestTitleBarFillPixels(t *testing.T) {
 						want = color.RGBA{32, 32, 32, 255}
 					}
 				}
-				// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-				if paint && fill != (style.Color{R: want.R, G: want.G, B: want.B, A: want.A}) {
+				if paint && fill != style.RGB(want.R, want.G, want.B) {
 					t.Fatalf("fill=%v", fill)
 				}
 				if got := tt.Image().RGBAAt(230, 16); got != want {
@@ -100,11 +99,9 @@ func TestButtonFacesAndStatePriority(t *testing.T) {
 			t.Fatal("normal relief absent")
 		}
 		f, _ = buttonStyle(dark, false, false, false, false)
-		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-		wantText := style.Color{A: 140}
+		wantText := rgba(0, 0, 0, 140)
 		if dark {
-			// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
-			wantText = style.Color{R: 255, G: 255, B: 255, A: 128}
+			wantText = rgba(255, 255, 255, 128)
 		}
 		if f.text != wantText || f.outer.blur != 1 || f.inner.color.A != 0 {
 			t.Fatalf("inactive=%+v", f)

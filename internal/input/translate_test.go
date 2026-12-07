@@ -6,23 +6,18 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func kd(mods ui.Modifiers, k ui.Key) ui.InputEvent {
-	return ui.InputEvent{Kind: ui.InputKeyDown, Key: k, Mods: mods}
-}
-func ku(mods ui.Modifiers, k ui.Key) ui.InputEvent {
-	return ui.InputEvent{Kind: ui.InputKeyUp, Key: k, Mods: mods}
-}
-func txt(s string) ui.InputEvent { return ui.InputEvent{Kind: ui.InputText, Text: s} }
+func kd(mods ui.Modifiers, k ui.Key) ui.KeyEvent { return ui.KeyEvent{Key: k, Mods: mods} }
+func ku(mods ui.Modifiers, k ui.Key) ui.KeyEvent { return ui.KeyEvent{Key: k, Mods: mods} }
 
 // press plays what a platform sends for one key: down, the text if any, up.
 func press(t *Translator, mods ui.Modifiers, k ui.Key, text string) (sent string) {
-	keys, _ := t.Handle(kd(mods, k))
+	keys, _ := t.KeyDown(kd(mods, k))
 	sent += keys
 	if text != "" {
-		keys, _ = t.Handle(txt(text))
+		keys, _ = t.Text(text)
 		sent += keys
 	}
-	t.Handle(ku(mods, k))
+	t.KeyUp(ku(mods, k))
 	return sent
 }
 
@@ -74,7 +69,7 @@ func TestPlainKeysSendTheirText(t *testing.T) {
 	}
 	// Linux sends the text alone, with no key event.
 	tr := &Translator{GOOS: "linux"}
-	keys, taken := tr.Handle(txt("x"))
+	keys, taken := tr.Text("x")
 	if keys != "x" || !taken {
 		t.Errorf("text alone: %q %v", keys, taken)
 	}
@@ -126,21 +121,21 @@ func TestOptionOnMacAndAltGrOnWindowsTypeText(t *testing.T) {
 
 func TestSuperIsNotTaken(t *testing.T) {
 	tr := &Translator{GOOS: "darwin"}
-	if keys, taken := tr.Handle(kd(ui.Super, ui.KeyC)); keys != "" || taken {
+	if keys, taken := tr.KeyDown(kd(ui.Super, ui.KeyC)); keys != "" || taken {
 		t.Errorf("Cmd+C: %q %v", keys, taken)
 	}
-	if _, taken := tr.Handle(ku(ui.Super, ui.KeyC)); taken {
+	if taken := tr.KeyUp(ku(ui.Super, ui.KeyC)); taken {
 		t.Error("Cmd+C release taken")
 	}
-	if _, taken := tr.Handle(kd(0, ui.KeyUnknown)); taken {
+	if _, taken := tr.KeyDown(kd(0, ui.KeyUnknown)); taken {
 		t.Error("a modifier on its own taken")
 	}
 }
 
 func TestCyrillicCtrlUsesThePhysicalKey(t *testing.T) {
 	tr := &Translator{GOOS: "linux"}
-	ev := ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyUnknown, PhysicalKey: ui.KeyS, Mods: ui.Ctrl}
-	if keys, _ := tr.Handle(ev); keys != "<C-s>" {
+	ev := ui.KeyEvent{Key: ui.KeyUnknown, Physical: ui.KeyS, Mods: ui.Ctrl}
+	if keys, _ := tr.KeyDown(ev); keys != "<C-s>" {
 		t.Errorf("got %q", keys)
 	}
 }
@@ -159,13 +154,13 @@ func TestDroppedTextDoesNotSwallowTheNextKey(t *testing.T) {
 
 func TestComposition(t *testing.T) {
 	tr := &Translator{GOOS: "darwin"}
-	if _, taken := tr.Handle(ui.InputEvent{Kind: ui.InputCompose, Text: "ni", Caret: 2}); !taken {
+	if !tr.Compose("ni", 2) {
 		t.Fatal("composition not taken")
 	}
 	if tr.Preedit != "ni" || tr.PreeditCaret != 2 {
 		t.Errorf("preedit %q caret %d", tr.Preedit, tr.PreeditCaret)
 	}
-	keys, _ := tr.Handle(txt("你"))
+	keys, _ := tr.Text("你")
 	if keys != "你" || tr.Preedit != "" {
 		t.Errorf("commit sent %q, preedit left %q", keys, tr.Preedit)
 	}

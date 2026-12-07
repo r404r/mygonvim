@@ -38,9 +38,9 @@ func pointerSync(r *realWheel) {
 func pointerClick(r *realWheel, button, col, row int) {
 	r.t.Helper()
 	x, y := r.at(col, row)
-	r.tt.PressButton(button, x, y)
+	r.tt.PressButton(ui.Point{X: x, Y: y}, button, 1)
 	pointerSync(r)
-	r.tt.ReleaseButton(button, x, y)
+	r.tt.ReleaseButton(ui.Point{X: x, Y: y}, button)
 	pointerSync(r)
 }
 
@@ -64,15 +64,15 @@ func TestRealNvimPointerClickAfterOverlappingButtons(t *testing.T) {
 			r := startRealPointer(t, "--cmd", "set mousemodel=extend")
 			r.tt.SetFocused(true)
 			x, y := r.at(2, 0)
-			r.tt.Press(x, y)
+			r.tt.Press(ui.Point{X: x, Y: y}, 0)
 			pointerSync(r)
-			r.tt.PressButton(1, x, y)
+			r.tt.PressButton(ui.Point{X: x, Y: y}, 1, 1)
 			pointerSync(r)
 			if cancel {
 				r.tt.SetFocused(false)
 			}
-			r.tt.ReleaseButton(1, x, y)
-			r.tt.Release(x, y)
+			r.tt.ReleaseButton(ui.Point{X: x, Y: y}, 1)
+			r.tt.Release(ui.Point{X: x, Y: y})
 			if cancel {
 				r.tt.SetFocused(true)
 			}
@@ -88,12 +88,12 @@ func TestRealNvimPointerClickAfterOverlappingButtons(t *testing.T) {
 func TestRealNvimPointerDragSelectsText(t *testing.T) {
 	r := startRealPointer(t)
 	x, y := r.at(6, 0)
-	r.tt.Press(x, y)
+	r.tt.Press(ui.Point{X: x, Y: y}, 0)
 	pointerSync(r)
 	x, y = r.at(9, 0)
-	r.tt.Move(x, y)
+	r.tt.MoveTo(ui.Point{X: x, Y: y})
 	pointerSync(r)
-	r.tt.Release(x, y)
+	r.tt.Release(ui.Point{X: x, Y: y})
 	pointerSync(r)
 	if r.eval("mode() ==# 'v'") != 1 || r.eval("getpos('v')[1]") != 1 || r.eval("getpos('v')[2]") != 7 || r.eval("col('.')") != 10 {
 		t.Fatal("drag did not select columns 7 through 10 in Visual mode")
@@ -169,7 +169,7 @@ func TestRealNvimPointerRightClickUsesNeovimPopup(t *testing.T) {
 		t.Fatal("expected Neovim's default mousemodel")
 	}
 	x, y := r.at(7, 1)
-	r.tt.PressButton(1, x, y)
+	r.tt.PressButton(ui.Point{X: x, Y: y}, 1, 1)
 	// A popup runs a nested input loop; inspect redraw rather than making a
 	// synchronous Eval request that may wait until the menu is dismissed.
 	r.wait("Neovim popup", func() bool {
@@ -181,7 +181,7 @@ func TestRealNvimPointerRightClickUsesNeovimPopup(t *testing.T) {
 		})
 		return found
 	})
-	r.tt.ReleaseButton(1, x, y)
+	r.tt.ReleaseButton(ui.Point{X: x, Y: y}, 1)
 	r.sess.Input("<Esc>")
 	pointerSync(r)
 	if r.eval("line('.')") != 2 || r.eval("col('.')") != 8 {
@@ -216,7 +216,9 @@ func TestRealNvimPointerModifiersReachMappings(t *testing.T) {
 				t.Fatal(err)
 			}
 			x, y := r.at(2, 1)
-			r.tt.ClickAtWith(mod.mods, x, y)
+			r.tt.HoldModifiers(mod.mods)
+			r.tt.ClickAt(ui.Point{X: x, Y: y})
+			r.tt.HoldModifiers(0)
 			pointerSync(r)
 			if got := r.eval("g:modified"); got != 1 {
 				t.Fatalf("%s mapping ran %d times", mod.name, got)

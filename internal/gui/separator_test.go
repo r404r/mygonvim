@@ -17,12 +17,10 @@ func TestHoverCursorAndRepaint(t *testing.T) {
 	move := func(col, row int, want style.CursorShape, changed bool) {
 		t.Helper()
 		x, y := cellCenter(e, col, row)
-		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
-		ev := ui.InputEvent{Kind: ui.InputPointerMove, Button: -1, X: float32(x), Y: float32(y)}
-		if got := e.ed.handle(ev); got != changed {
-			t.Fatalf("HandleInput at (%d,%d)=%v, want %v", col, row, got, changed)
+		if got := e.ed.hoverMove(float32(x), float32(y)); got != changed {
+			t.Fatalf("hover at (%d,%d)=%v, want %v", col, row, got, changed)
 		}
-		e.tt.Move(float32(x), float32(y))
+		e.tt.MoveTo(ui.Point{X: float32(x), Y: float32(y)})
 		e.tt.Frame()
 		if got := e.tt.Cursor(); got != want {
 			t.Fatalf("cursor at (%d,%d)=%v, want %v", col, row, got, want)
@@ -61,13 +59,13 @@ func TestHoverFloatAndStaleGridUseArrow(t *testing.T) {
 	}}
 	e.ed.OnWindowLayout(s)
 	x, y := cellCenter(e, 20, 3)
-	e.tt.Move(float32(x), float32(y))
+	e.tt.MoveTo(ui.Point{X: float32(x), Y: float32(y)})
 	e.tt.Frame()
 	if e.tt.Cursor() != style.CursorDefault {
 		t.Fatal("floating border used a resize cursor")
 	}
 	x, y = cellCenter(e, 20, 7)
-	e.tt.Move(float32(x), float32(y))
+	e.tt.MoveTo(ui.Point{X: float32(x), Y: float32(y)})
 	if e.tt.Cursor() != style.CursorResizeColumn {
 		t.Fatal("expected resize cursor outside the float")
 	}
@@ -88,10 +86,10 @@ func TestSeparatorCursorSurvivesDragAndStationaryRelease(t *testing.T) {
 	}}
 	e.ed.OnWindowLayout(s)
 	x, y := cellCenter(e, 20, 5)
-	e.tt.Move(float32(x), float32(y))
-	e.tt.Press(float32(x), float32(y))
+	e.tt.MoveTo(ui.Point{X: float32(x), Y: float32(y)})
+	e.tt.Press(ui.Point{X: float32(x), Y: float32(y)}, 0)
 	x, y = cellCenter(e, 23, 5)
-	e.tt.Move(float32(x), float32(y))
+	e.tt.MoveTo(ui.Point{X: float32(x), Y: float32(y)})
 	// Until Neovim refreshes the geometry, this position is not a separator.
 	e.tt.Frame()
 	if e.tt.Cursor() != style.CursorResizeColumn {
@@ -100,13 +98,13 @@ func TestSeparatorCursorSurvivesDragAndStationaryRelease(t *testing.T) {
 	next := *s
 	next.Windows = []winlayout.Window{{Width: 23, Height: rows - 2}}
 	e.ed.OnWindowLayout(&next)
-	e.tt.Release(float32(x), float32(y))
+	e.tt.Release(ui.Point{X: float32(x), Y: float32(y)})
 	e.tt.Frame()
 	if e.tt.Cursor() != style.CursorResizeColumn {
 		t.Fatal("release at the new separator used the old hover position")
 	}
 	x, y = cellCenter(e, 22, 5)
-	e.tt.Move(float32(x), float32(y))
+	e.tt.MoveTo(ui.Point{X: float32(x), Y: float32(y)})
 	if e.tt.Cursor() != style.CursorDefault {
 		t.Fatal("cursor stayed captured after release")
 	}

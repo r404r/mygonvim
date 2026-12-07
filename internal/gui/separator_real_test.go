@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 	"github.com/r404r/mygonvim/internal/nvimproc"
 	"github.com/r404r/mygonvim/internal/winlayout"
 )
@@ -77,7 +78,7 @@ func TestRealNvimUnchangedLayoutDoesNotInvalidate(t *testing.T) {
 func separatorHover(r *realWheel, row, col int, want style.CursorShape) {
 	r.t.Helper()
 	x, y := r.at(col, row)
-	r.tt.Move(x, y)
+	r.tt.MoveTo(ui.Point{X: x, Y: y})
 	r.tt.Frame()
 	if got := r.tt.Cursor(); got != want {
 		r.t.Fatalf("cursor at (%d,%d)=%v, want %v", row, col, got, want)
@@ -87,12 +88,12 @@ func separatorHover(r *realWheel, row, col int, want style.CursorShape) {
 func separatorDrag(r *realWheel, row, col, drow, dcol int) {
 	r.t.Helper()
 	x, y := r.at(col, row)
-	r.tt.Press(x, y)
+	r.tt.Press(ui.Point{X: x, Y: y}, 0)
 	pointerSync(r)
 	x, y = r.at(col+dcol, row+drow)
-	r.tt.Move(x, y)
+	r.tt.MoveTo(ui.Point{X: x, Y: y})
 	pointerSync(r)
-	r.tt.Release(x, y)
+	r.tt.Release(ui.Point{X: x, Y: y})
 	pointerSync(r)
 }
 

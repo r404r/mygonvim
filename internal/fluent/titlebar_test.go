@@ -13,14 +13,57 @@ import (
 )
 
 func titleTester(items []*mygo.MenuItem, w, h int) *ui.Tester {
-	b := &TitleBar{Items: items}
+	b := NewTitleBar(items)
 	tt := ui.NewTester(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { b.View(); ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)) })
-	}, w, h)
+	}, float32(w), float32(h))
 	tt.SetTitleBar(ui.TitleBar{Height: 32, Right: 138})
 	tt.Frame()
 	return tt
 }
+
+// drawnMenu is the open menu's rows. MyGo 1.0's Tester.Menu reads only a
+// system menu, and this title bar draws its menus in the window.
+func drawnMenu(tt *ui.Tester) []string {
+	tree := tt.Access()
+	if tree == nil {
+		return nil
+	}
+	menu := -1
+	for i, n := range tree.Nodes {
+		if n.Role == ui.RoleMenu {
+			menu = i
+			break
+		}
+	}
+	if menu < 0 {
+		return nil
+	}
+	var out []string
+	for _, n := range tree.Nodes {
+		if n.Parent != menu {
+			continue
+		}
+		switch n.Role {
+		case ui.RoleSeparator:
+			out = append(out, "-")
+		case ui.RoleMenuItem, ui.RoleMenuItemCheckBox, ui.RoleMenuItemRadio:
+			out = append(out, n.Label)
+		}
+	}
+	return out
+}
+
+func chooseMenu(t *testing.T, tt *ui.Tester, path ...string) {
+	t.Helper()
+	for _, label := range path {
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func closeMenu(tt *ui.Tester) { tt.Key(0, ui.KeyEscape) }
 
 func click(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
@@ -55,12 +98,10 @@ func TestTitleMenusUseTemplateActionsAndState(t *testing.T) {
 		{"Help", []string{"About MyGoNVim"}, "about"}, {"Font", []string{"Family", "Last"}, "Last"}, {"Font", []string{"Size", "14"}, "14"},
 	} {
 		click(t, tt, tc.title)
-		if tc.title == "File" && !reflect.DeepEqual(tt.Menu(), []string{"Open…", "-", "Exit"}) {
-			t.Fatalf("File=%v", tt.Menu())
+		if tc.title == "File" && !reflect.DeepEqual(drawnMenu(tt), []string{"Open…", "-", "Exit"}) {
+			t.Fatalf("File=%v", drawnMenu(tt))
 		}
-		if err := tt.ChooseMenuItem(tc.path...); err != nil {
-			t.Fatal(err)
-		}
+		chooseMenu(t, tt, tc.path...)
 		if calls[len(calls)-1] != tc.call {
 			t.Fatalf("actions=%v", calls)
 		}
@@ -69,15 +110,17 @@ func TestTitleMenusUseTemplateActionsAndState(t *testing.T) {
 		t.Fatal("font checks not shared")
 	}
 	menu.ItemByID(appmenu.IDOpen).SetEnabled(false)
+	n := len(calls)
 	click(t, tt, "File")
-	if err := tt.ChooseMenuItem("Open…"); err == nil {
+	chooseMenu(t, tt, "Open…")
+	if len(calls) != n {
 		t.Fatal("disabled Open chosen")
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	menu.ItemByID(appmenu.IDOpen).SetVisible(false)
 	click(t, tt, "File")
-	if !reflect.DeepEqual(tt.Menu(), []string{"-", "Exit"}) {
-		t.Fatalf("hidden Open shown: %v", tt.Menu())
+	if !reflect.DeepEqual(drawnMenu(tt), []string{"-", "Exit"}) {
+		t.Fatalf("hidden Open shown: %v", drawnMenu(tt))
 	}
 }
 
@@ -89,25 +132,25 @@ func TestHoverSwitchesOnlyWhileMenuOpen(t *testing.T) {
 		if !ok {
 			t.Fatal(label)
 		}
-		tt.Move(r.X+r.W/2, r.Y+r.H/2)
+		tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 		tt.Frame()
 	}
 	move("Edit")
-	if len(tt.Menu()) != 0 {
+	if len(drawnMenu(tt)) != 0 {
 		t.Fatal("hover opened closed menu")
 	}
 	click(t, tt, "File")
 	move("Edit")
-	if !reflect.DeepEqual(tt.Menu(), []string{"Copy", "Paste"}) {
-		t.Fatalf("Edit not shown: %v", tt.Menu())
+	if !reflect.DeepEqual(drawnMenu(tt), []string{"Copy", "Paste"}) {
+		t.Fatalf("Edit not shown: %v", drawnMenu(tt))
 	}
 	move("File")
-	if !reflect.DeepEqual(tt.Menu(), []string{"Open…", "-", "Exit"}) {
-		t.Fatalf("File not shown: %v", tt.Menu())
+	if !reflect.DeepEqual(drawnMenu(tt), []string{"Open…", "-", "Exit"}) {
+		t.Fatalf("File not shown: %v", drawnMenu(tt))
 	}
-	tt.CloseMenu()
+	closeMenu(tt)
 	move("Help")
-	if len(tt.Menu()) != 0 {
+	if len(drawnMenu(tt)) != 0 {
 		t.Fatal("hover reopened menu")
 	}
 }
@@ -161,8 +204,8 @@ func TestTitleMenuActionsAfterRebuildingChrome(t *testing.T) {
 		tt.Key(0, ui.KeyEnter)
 		tt.Frame()
 		tt.Frame()
-		if chosen != i+1 || len(tt.Menu()) != 0 {
-			t.Fatalf("round %d: actions=%d menu=%v", i, chosen, tt.Menu())
+		if chosen != i+1 || len(drawnMenu(tt)) != 0 {
+			t.Fatalf("round %d: actions=%d menu=%v", i, chosen, drawnMenu(tt))
 		}
 	}
 }

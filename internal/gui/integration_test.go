@@ -213,5 +213,5 @@ func typeKey(tt *ui.Tester, ch rune) {
 			panic("typeKey: no key for " + string(ch))
 		}
 	}
-	tt.TypeKey(mods, key, string(ch))
+	pressType(tt, mods, key, string(ch))
 }

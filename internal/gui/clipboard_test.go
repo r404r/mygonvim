@@ -28,7 +28,7 @@ func TestEditCommandsAndControlV(t *testing.T) {
 	if len(e.be.pastes) != 1 {
 		t.Fatal("empty clipboard sent a paste")
 	}
-	if e.ed.handle(ui.InputEvent{Kind: ui.InputCommand, Text: "unknown"}) {
+	if e.ed.Command("unknown", true) {
 		t.Fatal("unknown command consumed")
 	}
 	e.tt.Command("undo")
