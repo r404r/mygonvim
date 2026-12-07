@@ -164,7 +164,7 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build .
 CGO_ENABLED=0 GOFLAGS=-tags=mygo_nowebview go tool mygo build -platform windows/amd64 -skip-installer
 ```
 
-MyGo is pinned to v0.10.0. CI and release packages use `mygo_nowebview`,
+MyGo is pinned to v1.0.0-beta.4. CI and release packages use `mygo_nowebview`,
 which removes WebView2 from the Windows backend for this native UI app.
 The tag has no effect on macOS or Linux. In PowerShell, set
 `$env:GOFLAGS='-tags=mygo_nowebview'` before running the build command.
@@ -189,7 +189,7 @@ the escaping comparison against Neovim still covers those characters.
 These CI checks do not verify native menus, real input methods, gestures,
 or packaged applications on a physical Windows or macOS machine.
 
-Layout: `internal/grid` (screen model from `redraw` events), `internal/input` (keys and IME to `nvim_input` notation; scroll events to wheel steps), `internal/nvimproc` (find, start and talk to nvim), `internal/appmenu` (the menu bar), `internal/openfiles` (paths to the Ex command that opens them), `internal/fontcfg` (which font wins; `guifont` parsing), `internal/gui` (the MyGo view that draws the grid). MyGo is pinned in `go.mod` to the release v0.9.0.
+Layout: `internal/grid` (screen model from `redraw` events), `internal/input` (keys and IME to `nvim_input` notation; scroll events to wheel steps), `internal/nvimproc` (find, start and talk to nvim), `internal/appmenu` (the menu bar), `internal/openfiles` (paths to the Ex command that opens them), `internal/fontcfg` (which font wins; `guifont` parsing), `internal/gui` (the MyGo view that draws the grid). MyGo is pinned in `go.mod` to the release v1.0.0-beta.4.
 
 ## License
 
