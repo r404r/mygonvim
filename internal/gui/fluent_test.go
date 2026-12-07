@@ -194,6 +194,63 @@ func TestStandardClipboardKeysStillUseExistingPath(t *testing.T) {
 	}
 }
 
+func TestTitleBarItemsSetAfterTheView(t *testing.T) {
+	e := &env{be: &fake{}}
+	bar := fluent.NewTitleBar(nil)
+	e.ed = NewEditor(e.be, Config{FontFamily: "monospace", FontSize: 14, Cols: 80, Rows: 24, Chrome: bar}, Hooks{})
+	e.ed.tr.GOOS = "windows"
+	e.tt = ui.NewTester(e.ed.View, 800, 480)
+	e.tt.SetTitleBar(ui.TitleBar{Height: 32, Right: 138})
+	e.tt.SetFocused(true)
+	e.tt.Frame()
+	if e.tt.HasText("File") {
+		t.Fatal("titles were drawn before SetItems")
+	}
+	bar.SetItems(appmenu.Template("windows", appmenu.Actions{Font: &appmenu.FontMenu{Families: []string{"monospace"}, Sizes: []float32{14}}}))
+	e.tt.Frame()
+	if err := e.tt.Click("File"); err != nil {
+		t.Fatal(err)
+	}
+	if !menuHas(drawnMenu(e.tt), "Open…") {
+		t.Fatalf("menu after SetItems: %v", drawnMenu(e.tt))
+	}
+	e.tt.Key(0, ui.KeyEscape)
+	e.tt.Frame()
+	if !e.tt.Focused("Neovim") || len(drawnMenu(e.tt)) != 0 {
+		t.Fatalf("after Escape focus=%v menu=%v", e.tt.Focused("Neovim"), drawnMenu(e.tt))
+	}
+}
+
+func menuHas(items []string, label string) bool {
+	for _, item := range items {
+		if item == label {
+			return true
+		}
+	}
+	return false
+}
+
+func TestBackgroundArrivingBeforeTheView(t *testing.T) {
+	e := &env{be: &fake{}}
+	var got []string
+	e.ed = NewEditor(e.be, Config{
+		FontFamily: "monospace", FontSize: 14, Cols: 80, Rows: 24,
+		Chrome: fluent.NewTitleBar(nil),
+	}, Hooks{ApplyAppearance: func(s string) { got = append(got, s) }})
+	e.ed.OnRedraw(ev("option_set", []any{"background", "dark"}))
+	if len(got) != 0 {
+		t.Fatal("appearance ran before the view existed")
+	}
+	e.tt = ui.NewTester(e.ed.View, 800, 480)
+	if len(got) != 1 || got[0] != "dark" {
+		t.Fatalf("first frame applied %v, want [dark]", got)
+	}
+	e.tt.Frame()
+	if len(got) != 1 {
+		t.Fatalf("another frame applied %v", got)
+	}
+}
+
 func TestBackgroundAppearanceAppliedOnceOnUIFrame(t *testing.T) {
 	e := fluentEnv(t)
 	var apps, buttons []mygo.ThemeSource

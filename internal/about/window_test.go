@@ -218,6 +218,31 @@ func TestWindowOpensBeforeQueryAndReusesExistingWindow(t *testing.T) {
 	}
 }
 
+func TestQueryResultReplacesLoadingText(t *testing.T) {
+	updates := make(chan func(), 1)
+	release := make(chan struct{})
+	var view func()
+	c := &Controller{Dispatch: func(f func()) { updates <- f },
+		Query: func(context.Context) (Info, error) {
+			<-release
+			return Info{Version: "0.12.6"}, nil
+		},
+		NewWindow: func(v func(), _ func()) Window { view = v; return &testWindow{} },
+	}
+	c.Open()
+	tt := ui.NewTester(view, 720, 780)
+	tt.Frame()
+	if !tt.HasText("Neovim: Loading…") || tt.HasText("0.12.6") {
+		t.Fatal("the open view did not show Neovim: Loading…")
+	}
+	close(release)
+	nextUI(t, updates)
+	tt.Frame()
+	if !tt.HasText("Neovim: 0.12.6") || tt.HasText("Neovim: Loading…") {
+		t.Fatal("the query result did not replace Loading…")
+	}
+}
+
 func TestQueryFailureStillShowsWindowAndUnavailableFields(t *testing.T) {
 	updates := make(chan func(), 1)
 	var view func()

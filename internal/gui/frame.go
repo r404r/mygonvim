@@ -6,7 +6,8 @@ import "github.com/r404r/mygonvim/internal/grid"
 // goroutine schedules one main-thread repaint; further flushes before that
 // repaint runs still notify Hooks.Invalidate, and the repaint reads the
 // model as it is then. Before the view exists, the first Draw paints the
-// model, so nothing is queued.
+// model, so nothing is queued. View applies a background that arrived
+// this early, once the view can post.
 func (e *Editor) requestGridPaint() {
 	if e.hooks.Invalidate != nil {
 		e.hooks.Invalidate()

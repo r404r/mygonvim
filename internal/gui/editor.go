@@ -166,8 +166,9 @@ func (e *Editor) OnRedraw(updates ...[]any) {
 // every key, and tells the system where the cursor is for input methods.
 func (e *Editor) View() {
 	c := ui.Current()
+	post := c.Post
 	e.uiMu.Lock()
-	e.post = c.Post
+	e.post = post
 	e.uiMu.Unlock()
 	if e.cfg.Chrome != nil {
 		e.cfg.Chrome.OnMenuClosed = func() {
@@ -182,9 +183,12 @@ func (e *Editor) View() {
 			e.cfg.Chrome.View()
 			e.content()
 		})
-		return
+	} else {
+		e.content()
 	}
-	e.content()
+	// A background that arrived before this view existed could not post a
+	// frame. Apply it once the view is up, on the first frame, as before.
+	post(func() { e.syncChrome() })
 }
 
 func (e *Editor) content() {
@@ -201,7 +205,10 @@ func (e *Editor) content() {
 	el.TextInputClient(e)
 	el.Draw(e.draw)
 	ui.Effect(func() {
-		e.focused = el.Focused()
+		// 1.0's Focused is the element only, and a window blur leaves it
+		// set. Read the window first, then &&, so the solid cursor clears.
+		active := ui.Current().WindowActive().Get()
+		e.focused = active && el.Focused()
 		el.Repaint()
 	})
 }
