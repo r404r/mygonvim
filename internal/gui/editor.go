@@ -9,6 +9,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/r404r/mygonvim/internal/fluent"
@@ -108,7 +109,7 @@ type Editor struct {
 	hoverX, hoverY    float32
 	hoverKnown        bool
 	hoverHeld         bool
-	hoverCursor       ui.Cursor
+	hoverCursor       mygostyle.CursorShape
 	backgroundVersion uint64
 }
 
@@ -155,7 +156,8 @@ func (e *Editor) OnRedraw(updates ...[]any) {
 
 // View builds the editor's element: one focusable box that draws the grid, takes
 // every key, and tells the system where the cursor is for input methods.
-func (e *Editor) View(c *ui.Context) {
+func (e *Editor) View() {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if e.cfg.Chrome != nil {
 		var background string
 		var version uint64
@@ -166,30 +168,33 @@ func (e *Editor) View(c *ui.Context) {
 				e.hooks.ApplyAppearance(background)
 			}
 		}
-		ui.Column(c).Fill().Children(func() {
-			closed := e.cfg.Chrome.View(c)
-			e.content(c, closed)
+		ui.Column().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill)).Children(func() {
+			closed := e.cfg.Chrome.View()
+			e.content(closed)
 		})
 		return
 	}
-	e.content(c, false)
+	e.content(false)
 }
 
-func (e *Editor) content(c *ui.Context, restoreFocus bool) {
+func (e *Editor) content(restoreFocus bool) {
 	var mode string
 	var curRow, curCol int
 	e.Model.Read(func(s *grid.State) { mode, curRow, curCol = s.Mode, s.CurRow, s.CurCol })
 
-	el := ui.Box(c).Fill().Focusable().FocusRing(false).Clip().AutoFocus().Label("Neovim")
+	el := ui.Box().Style(mygostyle.Width(mygostyle.Fill), mygostyle.Height(mygostyle.Fill), mygostyle.Overflow(mygostyle.Clip)).Focusable().FocusRing(false).AutoFocus().Label("Neovim")
 	if restoreFocus {
+		// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 		el.Focus()
 	}
 	if !e.hoverHeld {
 		e.hoverCursor = e.pointerCursor()
 	}
-	if e.hoverCursor != ui.CursorDefault {
+	if e.hoverCursor != mygostyle.CursorDefault {
+		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
 		el.Cursor(e.hoverCursor)
 	}
+	// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 	el.HandleInput(e.handle)
 	// The composition shows at the cursor, past the preedit's caret.
 	cw, ch := e.cw, e.ch
@@ -200,7 +205,9 @@ func (e *Editor) content(c *ui.Context, restoreFocus bool) {
 	if e.tr.Preedit != "" {
 		x += float32(cellsBefore(e.tr.Preedit, e.tr.PreeditCaret)) * cw
 	}
+	// TODO(mygo 1.0): TextCaret is gone: the text client reports its caret (el.TextInputClient, el.TextClient)
 	el.TextCaret(ui.Rect{X: x, Y: float32(curRow) * ch, W: 1, H: ch})
+	// TODO(mygo 1.0): InputMethod is gone: el.TextInputClient(client), or el.TextClient(tc)
 	el.InputMethod(input.IMEWanted(mode))
 	el.Draw(e.draw)
 	e.focused = el.Focused()
@@ -225,6 +232,7 @@ func (e *Editor) handle(ev ui.InputEvent) bool {
 	if ev.Kind == ui.InputCommand {
 		return e.EditCommand(ev.Text)
 	}
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if ev.Kind == ui.InputPointerDown || ev.Kind == ui.InputPointerMove || ev.Kind == ui.InputPointerUp {
 		return e.point(ev)
 	}
@@ -276,6 +284,7 @@ func (e *Editor) point(ev ui.InputEvent) bool {
 	} else if ev.Kind == ui.InputPointerUp {
 		e.hoverHeld = false
 	}
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if ev.Kind == ui.InputPointerMove && ev.Button == -1 {
 		e.hoverHeld = false
 		next := e.pointerCursor()
@@ -302,25 +311,25 @@ func (e *Editor) OnWindowLayout(snapshot *winlayout.Snapshot) {
 	}
 }
 
-func (e *Editor) pointerCursor() ui.Cursor {
+func (e *Editor) pointerCursor() mygostyle.CursorShape {
 	if !e.hoverKnown || e.cw <= 0 || e.ch <= 0 || e.hoverX < 0 || e.hoverY < 0 {
-		return ui.CursorDefault
+		return mygostyle.CursorDefault
 	}
 	var off bool
 	e.Model.Read(func(s *grid.State) { off = s.MouseOff })
 	cols, rows := e.Model.Size()
 	s := e.layout.Load()
 	if off || s == nil || s.Cols != cols || s.Rows != rows {
-		return ui.CursorDefault
+		return mygostyle.CursorDefault
 	}
 	// Hover is not clamped: padding outside the grid is not a separator.
 	switch s.At(int(e.hoverY/e.ch), int(e.hoverX/e.cw)) {
 	case winlayout.Column:
-		return ui.CursorResizeColumn
+		return mygostyle.CursorResizeColumn
 	case winlayout.Row:
-		return ui.CursorResizeRow
+		return mygostyle.CursorResizeRow
 	default:
-		return ui.CursorDefault
+		return mygostyle.CursorDefault
 	}
 }
 

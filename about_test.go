@@ -56,7 +56,7 @@ func TestAboutWindowOverridesInheritedMenu(t *testing.T) {
 		return w
 	})
 	closed := false
-	if got := factory(func(*ui.Context) {}, func() { closed = true }); got != w {
+	if got := factory(func() {}, func() { closed = true }); got != w {
 		t.Fatal("factory returned a different window")
 	}
 	if w.menu == nil || len(w.menu.Items()) != 0 {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -12,16 +13,25 @@ func TestAboutButtonReliefMatchesSpecification(t *testing.T) {
 		for _, enabled := range []bool{false, true} {
 			m := &viewModel{fluent: enabled}
 			render := func(reference bool) *ui.Tester {
-				tt := ui.NewTester(func(c *ui.Context) {
-					ui.Box(c).Fill().Background(ui.Color{R: 100, G: 100, B: 100, A: 255}).Padding(16).Children(func() {
+				tt := ui.NewTester(func() {
+					// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+					ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Color{R: 100, G: 100, B: 100, A: 255}), s.Padding(16)).Children(func() {
 						if !reference {
-							m.button(c, label)
+							m.button(label)
 							return
 						}
-						b := ui.Button(c, label)
+						b := ui.Button(label)
 						if enabled {
-							b.Radius(4).Border(0, ui.Color{}).Background(ui.Color{R: 255, G: 255, B: 255, A: 184}).TextColor(ui.Color{A: 230}).NoShadow().
-								Shadow(0, 1, 2, 0, ui.Color{A: 36}).InsetShadow(0, 1, 0, 0, ui.Color{R: 255, G: 255, B: 255, A: 180})
+							// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+							// TODO(mygo 1.0): .InsetShadow is an attribute now: put s.InsetShadow(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .NoShadow is an attribute now: put s.NoShadow(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
+							// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
+							b.Radius(4).Border(0, s.Color{}).Background(s.Color{R: 255, G: 255, B: 255, A: 184}).TextColor(s.Color{A: 230}).NoShadow().
+								Shadow(0, 1, 2, 0, s.Color{A: 36}).InsetShadow(0, 1, 0, 0, s.Color{R: 255, G: 255, B: 255, A: 180})
 						}
 					})
 				}, 240, 80)

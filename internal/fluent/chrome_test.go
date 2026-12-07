@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -53,7 +54,7 @@ func TestTitleBarFillPixels(t *testing.T) {
 		for _, vibrancy := range []bool{false, true} {
 			for _, reduce := range []bool{false, true} {
 				bar := &TitleBar{}
-				tt := ui.NewTester(func(c *ui.Context) { bar.View(c) }, 400, 100)
+				tt := ui.NewTester(func() { bar.View() }, 400, 100)
 				tt.SetTitleBar(ui.TitleBar{Height: 32, Right: 138})
 				tt.SetDark(dark)
 				tt.SetVibrancy(vibrancy)
@@ -67,7 +68,8 @@ func TestTitleBarFillPixels(t *testing.T) {
 						want = color.RGBA{32, 32, 32, 255}
 					}
 				}
-				if paint && fill != (ui.Color{R: want.R, G: want.G, B: want.B, A: want.A}) {
+				// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+				if paint && fill != (style.Color{R: want.R, G: want.G, B: want.B, A: want.A}) {
 					t.Fatalf("fill=%v", fill)
 				}
 				if got := tt.Image().RGBAAt(230, 16); got != want {
@@ -98,9 +100,11 @@ func TestButtonFacesAndStatePriority(t *testing.T) {
 			t.Fatal("normal relief absent")
 		}
 		f, _ = buttonStyle(dark, false, false, false, false)
-		wantText := ui.Color{A: 140}
+		// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+		wantText := style.Color{A: 140}
 		if dark {
-			wantText = ui.Color{R: 255, G: 255, B: 255, A: 128}
+			// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+			wantText = style.Color{R: 255, G: 255, B: 255, A: 128}
 		}
 		if f.text != wantText || f.outer.blur != 1 || f.inner.color.A != 0 {
 			t.Fatalf("inactive=%+v", f)

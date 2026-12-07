@@ -9,6 +9,7 @@ import (
 )
 
 func scroll(dx, dy float32, precise bool, mods ui.Modifiers, at time.Time) ui.InputEvent {
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	return ui.InputEvent{Kind: ui.InputScroll, DX: dx, DY: dy, Precise: precise, Mods: mods, Time: at}
 }
 

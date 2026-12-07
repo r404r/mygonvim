@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 	"github.com/r404r/mygonvim/internal/nvimproc"
 	"github.com/r404r/mygonvim/internal/winlayout"
 )
@@ -74,7 +74,7 @@ func TestRealNvimUnchangedLayoutDoesNotInvalidate(t *testing.T) {
 	}
 }
 
-func separatorHover(r *realWheel, row, col int, want ui.Cursor) {
+func separatorHover(r *realWheel, row, col int, want style.CursorShape) {
 	r.t.Helper()
 	x, y := r.at(col, row)
 	r.tt.Move(x, y)
@@ -104,14 +104,14 @@ func TestRealNvimVerticalSeparatorCursorMatchesDrag(t *testing.T) {
 	if err := r.sess.Nvim().Command(`let g:hover_moves = 0 | set mousemoveevent | nnoremap <MouseMove> <Cmd>let g:hover_moves += 1<CR>`); err != nil {
 		t.Fatal(err)
 	}
-	separatorHover(r, 2, sep, ui.CursorResizeColumn)
-	separatorHover(r, 2, sep-1, ui.CursorDefault)
-	separatorHover(r, 2, sep+1, ui.CursorDefault)
+	separatorHover(r, 2, sep, style.CursorResizeColumn)
+	separatorHover(r, 2, sep-1, style.CursorDefault)
+	separatorHover(r, 2, sep+1, style.CursorDefault)
 	pointerSync(r)
 	if r.eval("g:hover_moves") != 0 {
 		t.Fatal("hover was forwarded as MouseMove")
 	}
-	separatorHover(r, 2, sep, ui.CursorResizeColumn)
+	separatorHover(r, 2, sep, style.CursorResizeColumn)
 	separatorDrag(r, 2, sep, 0, 3)
 	if got := r.eval(fmt.Sprintf("nvim_win_get_width(%d)", left)); got != sep+3 {
 		t.Fatalf("dragged width=%d, want %d", got, sep+3)
@@ -120,13 +120,13 @@ func TestRealNvimVerticalSeparatorCursorMatchesDrag(t *testing.T) {
 		s := r.ed.layout.Load()
 		return s.At(2, sep) == winlayout.Default && s.At(2, sep+3) == winlayout.Column
 	})
-	separatorHover(r, 2, sep+3, ui.CursorResizeColumn)
+	separatorHover(r, 2, sep+3, style.CursorResizeColumn)
 	if err := r.sess.Nvim().Command("only"); err != nil {
 		t.Fatal(err)
 	}
 	r.wait("geometry after close", func() bool { return r.ed.layout.Load().At(2, sep+3) == winlayout.Default })
 	r.tt.Frame()
-	if r.tt.Cursor() != ui.CursorDefault {
+	if r.tt.Cursor() != style.CursorDefault {
 		t.Fatal("closed separator retained its cursor")
 	}
 }
@@ -137,15 +137,15 @@ func TestRealNvimGlobalStatusHorizontalCursorMatchesDrag(t *testing.T) {
 	height := r.eval("winheight(1)")
 	row := r.eval("win_screenpos(2)[0]-2")
 	r.wait("horizontal geometry", func() bool { return r.ed.layout.Load().At(row, 4) == winlayout.Row })
-	separatorHover(r, row, 4, ui.CursorResizeRow)
-	separatorHover(r, row-1, 4, ui.CursorDefault)
-	separatorHover(r, row+1, 4, ui.CursorDefault)
+	separatorHover(r, row, 4, style.CursorResizeRow)
+	separatorHover(r, row-1, 4, style.CursorDefault)
+	separatorHover(r, row+1, 4, style.CursorDefault)
 	separatorDrag(r, row, 4, 2, 0)
 	if got := r.eval(fmt.Sprintf("nvim_win_get_height(%d)", top)); got != height+2 {
 		t.Fatalf("dragged height=%d, want %d", got, height+2)
 	}
 	global := r.eval("&lines-&cmdheight-1")
-	separatorHover(r, global, 4, ui.CursorDefault)
+	separatorHover(r, global, 4, style.CursorDefault)
 	heights := r.eval("winheight(1)*1000+winheight(2)")
 	// With cmdheight=1, dragging downward cannot change window heights.
 	separatorDrag(r, global, 4, 2, 0)
@@ -162,8 +162,8 @@ func TestRealNvimSeparatorIgnoresTextFloatAndMouseOff(t *testing.T) {
 	}
 	r.wait("separator characters in buffer text", func() bool { return strings.HasPrefix(r.row(0), "│─") })
 	r.wait("separator geometry", func() bool { return r.ed.layout.Load().At(2, sep) == winlayout.Column })
-	separatorHover(r, 0, 0, ui.CursorDefault)
-	separatorHover(r, 0, 1, ui.CursorDefault)
+	separatorHover(r, 0, 0, style.CursorDefault)
+	separatorHover(r, 0, 1, style.CursorDefault)
 	if err := r.sess.Nvim().ExecLua(`vim.api.nvim_open_win(vim.api.nvim_create_buf(false,true),false,
 	  {relative='editor',row=2,col=...,width=6,height=3,border='single'})`, nil, sep); err != nil {
 		t.Fatal(err)
@@ -172,15 +172,15 @@ func TestRealNvimSeparatorIgnoresTextFloatAndMouseOff(t *testing.T) {
 		s := r.ed.layout.Load()
 		return len(s.Windows) == 3 && s.At(2, sep) == winlayout.Default
 	})
-	separatorHover(r, 2, sep, ui.CursorDefault)
-	separatorHover(r, 3, sep, ui.CursorDefault)
-	separatorHover(r, 7, sep, ui.CursorResizeColumn)
+	separatorHover(r, 2, sep, style.CursorDefault)
+	separatorHover(r, 3, sep, style.CursorDefault)
+	separatorHover(r, 7, sep, style.CursorResizeColumn)
 	if err := r.sess.Nvim().Command("set mouse="); err != nil {
 		t.Fatal(err)
 	}
-	r.wait("mouse disabled", func() bool { return r.ed.pointerCursor() == ui.CursorDefault })
+	r.wait("mouse disabled", func() bool { return r.ed.pointerCursor() == style.CursorDefault })
 	r.tt.Frame()
-	if r.tt.Cursor() != ui.CursorDefault {
+	if r.tt.Cursor() != style.CursorDefault {
 		t.Fatal("mouse disabled but resize cursor still visible")
 	}
 }
@@ -190,16 +190,16 @@ func TestRealNvimSeparatorCursorAtFloatBorders(t *testing.T) {
 		name                 string
 		horizontal           bool
 		rowOffset, colOffset int
-		cursor               ui.Cursor
+		cursor               style.CursorShape
 	}{
-		{"top border covers separator", true, 0, -2, ui.CursorDefault},
-		{"left border covers separator", false, -1, 0, ui.CursorDefault},
-		{"right border covers separator", false, -1, -7, ui.CursorDefault},
-		{"bottom border covers separator", true, -4, -2, ui.CursorDefault},
-		{"separator immediately above border", true, 1, -2, ui.CursorResizeRow},
-		{"separator immediately left of border", false, -1, 1, ui.CursorResizeColumn},
-		{"separator immediately right of border", false, -1, -8, ui.CursorResizeColumn},
-		{"separator immediately below border", true, -5, -2, ui.CursorResizeRow},
+		{"top border covers separator", true, 0, -2, style.CursorDefault},
+		{"left border covers separator", false, -1, 0, style.CursorDefault},
+		{"right border covers separator", false, -1, -7, style.CursorDefault},
+		{"bottom border covers separator", true, -4, -2, style.CursorDefault},
+		{"separator immediately above border", true, 1, -2, style.CursorResizeRow},
+		{"separator immediately left of border", false, -1, 1, style.CursorResizeColumn},
+		{"separator immediately right of border", false, -1, -8, style.CursorResizeColumn},
+		{"separator immediately below border", true, -5, -2, style.CursorResizeRow},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			split := "vsplit"
@@ -233,12 +233,12 @@ func TestRealNvimSeparatorCursorAtFloatBorders(t *testing.T) {
 func TestRealNvimSeparatorWinbarAndCorners(t *testing.T) {
 	for _, c := range []struct {
 		name, command string
-		cursor        ui.Cursor
+		cursor        style.CursorShape
 		kind          winlayout.Cursor
 		drow, dcol    int
 	}{
-		{"unconnected", "vsplit | split", ui.CursorResizeColumn, winlayout.Column, 0, 2},
-		{"connected", "split | vsplit", ui.CursorResizeRow, winlayout.Row, 2, 0},
+		{"unconnected", "vsplit | split", style.CursorResizeColumn, winlayout.Column, 0, 2},
+		{"connected", "split | vsplit", style.CursorResizeRow, winlayout.Row, 2, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := startRealPointer(t)
@@ -250,8 +250,8 @@ func TestRealNvimSeparatorWinbarAndCorners(t *testing.T) {
 			row := r.eval("getwininfo(win_getid(1))[0].height + getwininfo(win_getid(1))[0].winbar")
 			height := r.eval(fmt.Sprintf("nvim_win_get_height(%d)", id))
 			r.wait("corner geometry", func() bool { return r.ed.layout.Load().At(row, col) == c.kind })
-			separatorHover(r, 0, col, ui.CursorDefault) // winbar is not a separator
-			separatorHover(r, 1, col, ui.CursorResizeColumn)
+			separatorHover(r, 0, col, style.CursorDefault) // winbar is not a separator
+			separatorHover(r, 1, col, style.CursorResizeColumn)
 			separatorHover(r, row, col, c.cursor)
 			separatorDrag(r, row, col, c.drow, c.dcol)
 			if got := r.eval(fmt.Sprintf("nvim_win_get_width(%d)", id)); got != col+c.dcol {

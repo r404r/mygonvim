@@ -12,6 +12,7 @@ func TestPointerButtonsActionsAndModifiers(t *testing.T) {
 	for button, name := range []string{"left", "right", "middle"} {
 		t.Run(name, func(t *testing.T) {
 			var p Pointer
+			// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 			for i, kind := range []ui.InputKind{ui.InputPointerDown, ui.InputPointerMove, ui.InputPointerUp} {
 				ev := ui.InputEvent{Kind: kind, Button: button, Mods: ui.Shift | ui.Ctrl | ui.Alt | ui.Super, Clicks: 3}
 				got, taken := p.Handle(ev, i, i+1, true)
@@ -26,6 +27,7 @@ func TestPointerButtonsActionsAndModifiers(t *testing.T) {
 
 func TestPointerSuppressesDisabledGestureUntilRelease(t *testing.T) {
 	var p Pointer
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	for i, kind := range []ui.InputKind{ui.InputPointerDown, ui.InputPointerMove, ui.InputPointerUp} {
 		got, taken := p.Handle(ui.InputEvent{Kind: kind}, i, i, i != 0)
 		if !taken || len(got) != 0 {
@@ -42,6 +44,7 @@ func TestPointerReleasesAfterMouseOffOrCancellation(t *testing.T) {
 	for _, canceled := range []bool{false, true} {
 		var p Pointer
 		p.Handle(ui.InputEvent{Kind: ui.InputPointerDown}, 1, 2, true)
+		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		if got, _ := p.Handle(ui.InputEvent{Kind: ui.InputPointerMove}, 3, 4, false); len(got) != 0 {
 			t.Fatalf("drag after mouse_off: %+v", got)
 		}
@@ -57,6 +60,7 @@ func TestPointerReleasesAfterMouseOffOrCancellation(t *testing.T) {
 
 func TestPointerIgnoresHoverUnknownButtonsAndStationaryDrag(t *testing.T) {
 	var p Pointer
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	for _, ev := range []ui.InputEvent{
 		{Kind: ui.InputPointerMove, Button: -1},
 		{Kind: ui.InputPointerMove}, {Kind: ui.InputPointerUp},
@@ -87,6 +91,7 @@ func TestPointerNewDownReleasesPreviousGesture(t *testing.T) {
 					t.Fatalf("replacement: got %v, taken=%v; want %v", got, taken, want)
 				}
 				if button != 0 {
+					// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 					for _, kind := range []ui.InputKind{ui.InputPointerMove, ui.InputPointerUp} {
 						if got, taken := p.Handle(ui.InputEvent{Kind: kind}, 3, 4, true); taken || len(got) != 0 {
 							t.Fatalf("old button: got %v, taken=%v", got, taken)

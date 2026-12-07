@@ -1,24 +1,30 @@
 package fluent
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 type shadow struct {
 	blur  float32
-	color ui.Color
+	color s.Color
 }
 
 type buttonFace struct {
-	fill, text   ui.Color
+	fill, text   s.Color
 	outer, inner shadow
 }
 
 type palette struct {
 	normal, hover, pressed, disabled buttonFace
-	inactiveText, focus              ui.Color
+	inactiveText, focus              s.Color
 	inactiveShadow                   shadow
 }
 
-func rgba(r, g, b, a uint8) ui.Color { return ui.Color{R: r, G: g, B: b, A: a} }
+func rgba(r, g, b, a uint8) s.Color {
+	// TODO(mygo 1.0): style.Color{…} literals are ignored by style attributes in 1.0 (unexported set flag): use s.RGB, s.RGBA or s.Hex
+	return s.Color{R: r, G: g, B: b, A: a}
+}
 
 // All colors use byte alpha; shadow offsets are (0, 1) DIP with zero spread.
 var buttonPalettes = [2]palette{
@@ -38,7 +44,7 @@ var buttonPalettes = [2]palette{
 	},
 }
 
-func buttonStyle(dark, active, hovered, pressed, disabled bool) (buttonFace, ui.Color) {
+func buttonStyle(dark, active, hovered, pressed, disabled bool) (buttonFace, s.Color) {
 	i := 0
 	if dark {
 		i = 1
@@ -64,9 +70,11 @@ func buttonStyle(dark, active, hovered, pressed, disabled bool) (buttonFace, ui.
 }
 
 // StyleButton preserves the control's label, padding and action.
-func StyleButton(c *ui.Context, b ui.Element) ui.Element {
+func StyleButton(b ui.Element) ui.Element {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.WindowActive() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
 	f, focus := buttonStyle(c.Theme().Dark, c.WindowActive(), b.Hovered(), b.Pressed(), b.IsDisabled())
-	b.Radius(4).Background(f.fill).TextColor(f.text).NoShadow().Border(0, ui.Color{}).DimDisabled(false)
+	b.Radius(4).Background(f.fill).TextColor(f.text).NoShadow().Border(0, s.Color{}).DimDisabled(false)
 	if f.outer.color.A != 0 {
 		b.Shadow(0, 1, f.outer.blur, 0, f.outer.color)
 	}

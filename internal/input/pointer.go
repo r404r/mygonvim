@@ -36,6 +36,7 @@ func (p *Pointer) Handle(ev ui.InputEvent, row, col int, enabled bool) ([]MouseE
 		events = append(events, MouseEvent{buttons[button], action, Modifier(ev.Mods), row, col})
 	}
 	action := ""
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	switch ev.Kind {
 	case ui.InputPointerDown:
 		if g.sent {

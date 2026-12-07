@@ -7,13 +7,16 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/r404r/mygonvim/internal/appmenu"
 )
 
 func titleTester(items []*mygo.MenuItem, w, h int) *ui.Tester {
 	b := &TitleBar{Items: items}
-	tt := ui.NewTester(func(c *ui.Context) { ui.Column(c).Fill().Children(func() { b.View(c); ui.Box(c).Fill() }) }, w, h)
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { b.View(); ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)) })
+	}, w, h)
 	tt.SetTitleBar(ui.TitleBar{Height: 32, Right: 138})
 	tt.Frame()
 	return tt

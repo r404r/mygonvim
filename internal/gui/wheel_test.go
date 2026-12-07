@@ -78,6 +78,7 @@ func TestTouchpadPixelsBuildUpToSteps(t *testing.T) {
 func TestScrollModifiersReachNeovim(t *testing.T) {
 	e := wheelEnv(t)
 	x, y := cellCenter(e, 1, 1)
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	ev := ui.InputEvent{Kind: ui.InputScroll, DY: 40, Mods: ui.Ctrl | ui.Shift, X: float32(x), Y: float32(y), Time: time.Now()}
 	if !e.ed.handle(ev) {
 		t.Fatal("the scroll was not taken")
@@ -89,6 +90,7 @@ func TestScrollModifiersReachNeovim(t *testing.T) {
 
 func TestScrollIsTakenSoNoContainerAroundItScrolls(t *testing.T) {
 	e := wheelEnv(t)
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if !e.ed.handle(ui.InputEvent{Kind: ui.InputScroll, DY: 1, Precise: true, X: 5, Y: 5}) {
 		t.Error("a scroll too small for a step was not taken")
 	}
@@ -100,6 +102,7 @@ func TestScrollIsTakenSoNoContainerAroundItScrolls(t *testing.T) {
 func TestScrollBeforeTheFirstFrameIsLeftAlone(t *testing.T) {
 	be := &fake{}
 	ed := NewEditor(be, Config{FontFamily: "monospace", FontSize: 14, Cols: 80, Rows: 24}, Hooks{})
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if ed.handle(ui.InputEvent{Kind: ui.InputScroll, DY: 40}) {
 		t.Error("took a scroll with no cell size known")
 	}
@@ -111,6 +114,7 @@ func TestScrollBeforeTheFirstFrameIsLeftAlone(t *testing.T) {
 func TestScrollPointPastTheGridIsClamped(t *testing.T) {
 	e := wheelEnv(t)
 	cols, rows := e.ed.Model.Size()
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	e.ed.handle(ui.InputEvent{Kind: ui.InputScroll, DY: 40, X: 100000, Y: 100000})
 	if got, want := e.mouse(), []mouseCall{{"wheel", "down", "", rows - 1, cols - 1}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("sent %v, want %v", got, want)
@@ -126,6 +130,7 @@ func TestWheelIsDroppedWhileNeovimHasTheMouseOff(t *testing.T) {
 		t.Fatalf("sent %v with the mouse off", got)
 	}
 	// The event is still the editor's: no container around it scrolls.
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if !e.ed.handle(ui.InputEvent{Kind: ui.InputScroll, DY: 40, X: float32(x), Y: float32(y)}) {
 		t.Error("the scroll was not taken with the mouse off")
 	}

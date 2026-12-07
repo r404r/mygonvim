@@ -67,6 +67,7 @@ func NewWheel() *Wheel { return &Wheel{GOOS: runtime.GOOS} }
 // Steps reads one InputScroll event. cellW and cellH are the size of a cell in
 // DIPs. Vertical steps come first, then horizontal ones.
 func (w *Wheel) Steps(ev ui.InputEvent, cellW, cellH float32) []Step {
+	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	if ev.Kind != ui.InputScroll || cellW <= 0 || cellH <= 0 {
 		return nil
 	}

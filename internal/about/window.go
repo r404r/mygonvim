@@ -5,6 +5,7 @@ import (
 	"os"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/r404r/mygonvim/internal/fluent"
 )
@@ -129,36 +130,40 @@ func (m *viewModel) link(url string) {
 	}()
 }
 
-func (m *viewModel) view(c *ui.Context) {
+func (m *viewModel) view() {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.OnWindowShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown
 	c.OnWindowShortcut(0, ui.KeyEscape, m.close)
-	ui.Column(c).Fill().Padding(20).Gap(10).Children(func() {
-		ui.Row(c).Gap(16).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(20), s.Gap(10)).Children(func() {
+		ui.Row().Style(s.Gap(16)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if m.icon != nil {
-				ui.Image(c, m.icon).Size(72, 72)
+				ui.Image(m.icon).Size(72, 72)
 			}
-			ui.Column(c).Gap(4).Children(func() {
-				ui.Text(c, "MyGoNVim "+m.process.Version).FontSize(22).Bold()
-				ui.Text(c, "Author: r404r")
-				ui.Text(c, "MIT · Copyright (c) 2026 r404r")
+			ui.Column().Style(s.Gap(4)).Children(func() {
+				ui.Text("MyGoNVim "+m.process.Version).Style(s.FontSize(22), s.FontWeight(s.Bold))
+				ui.Text("Author: r404r")
+				ui.Text("MIT · Copyright (c) 2026 r404r")
 			})
 		})
-		ui.Row(c).Gap(10).Children(func() {
-			m.button(c, "GitHub").OnClick(func() { m.link(Website) })
-			m.button(c, "License").OnClick(func() { m.link(LicenseURL) })
+		ui.Row().Style(s.Gap(10)).Children(func() {
+			m.button("GitHub").OnClick(func() { m.link(Website) })
+			m.button("License").OnClick(func() { m.link(LicenseURL) })
 		})
-		ui.Text(c, Website).Selectable()
+		ui.Text(Website).Selectable()
 		portable := "No"
 		if m.process.Portable {
 			portable = "Yes"
 		}
-		ui.Text(c, "Portable mode: "+portable)
-		ui.Text(c, "Login shell environment: "+m.process.LoginEnv).FillWidth().Selectable()
-		ui.Text(c, "Neovim: "+m.nvim).FillWidth().Selectable()
-		ui.Scroll(c).FillWidth().Grow(1).Children(func() {
-			ui.Column(c).FillWidth().Gap(14).Children(func() {
+		ui.Text("Portable mode: " + portable)
+		ui.Text("Login shell environment: " + m.process.LoginEnv).Style(s.Width(s.Fill)).Selectable()
+		ui.Text("Neovim: " + m.nvim).Style(s.Width(s.Fill)).Selectable()
+		ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(14)).Children(func() {
+				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, p := range m.paths {
-					ui.Column(c).FillWidth().Gap(4).Children(func() {
-						ui.Text(c, p.Label).Bold()
+					ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+						ui.Text(p.Label).Style(s.FontWeight(s.Bold))
 						value := p.Value
 						if value == "" {
 							value = "Unavailable"
@@ -171,26 +176,26 @@ func (m *viewModel) view(c *ui.Context) {
 							}
 						}
 						// Constrained text wraps by default; selection keeps the complete path.
-						ui.Text(c, value).FillWidth().Selectable()
+						ui.Text(value).Style(s.Width(s.Fill)).Selectable()
 						if p.Value != "" {
-							ui.Row(c).Gap(8).Children(func() {
-								m.button(c, "Copy").OnClick(func() { m.act("copy", p) })
-								m.button(c, "Show in folder").OnClick(func() { m.act("reveal", p) })
-								m.button(c, "Open directory").OnClick(func() { m.act("open", p) })
+							ui.Row().Style(s.Gap(8)).Children(func() {
+								m.button("Copy").OnClick(func() { m.act("copy", p) })
+								m.button("Show in folder").OnClick(func() { m.act("reveal", p) })
+								m.button("Open directory").OnClick(func() { m.act("open", p) })
 							})
 						}
 					})
 				}
 			})
 		})
-		ui.Text(c, m.status).FillWidth().Selectable()
+		ui.Text(m.status).Style(s.Width(s.Fill)).Selectable()
 	})
 }
 
-func (m *viewModel) button(c *ui.Context, label string) ui.Element {
-	b := ui.Button(c, label)
+func (m *viewModel) button(label string) ui.Element {
+	b := ui.Button(label)
 	if m.fluent {
-		fluent.StyleButton(c, b)
+		fluent.StyleButton(b)
 	}
 	return b
 }

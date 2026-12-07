@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/r404r/mygonvim/internal/about"
@@ -259,6 +260,7 @@ func start(opts options) (*startup, io.Closer) {
 		},
 		Invalidate: func() {
 			if w := win.Load(); w != nil {
+				// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 				w.Invalidate()
 			}
 		},
@@ -433,10 +435,10 @@ func fail(err error) {
 	log.Println(err)
 	mygo.NewWindow(mygo.WindowOptions{
 		Title: appTitle, Width: 560, Height: 220,
-		Content: ui.View(func(c *ui.Context) {
-			ui.Column(c).Fill().Center().Gap(12).Padding(24).Children(func() {
-				ui.Text(c, "MyGoNVim cannot start Neovim").FontSize(18).Bold()
-				ui.Text(c, err.Error()).TextColor(c.Theme().TextMuted)
+		Content: ui.View(func() {
+			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center), style.Gap(12), style.Padding(24)).Children(func() {
+				ui.Text("MyGoNVim cannot start Neovim").Style(style.FontSize(18), style.FontWeight(style.Bold))
+				ui.Text(err.Error()).Style(style.TextColor(style.Palette.TextMuted))
 			})
 		}),
 	})
