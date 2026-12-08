@@ -39,6 +39,38 @@ jobs:
           name: test-results-linux
           path: test-results.jsonl
 
+  linux-window:
+    name: native window smoke (Linux)
+    # Pin the runner rather than ubuntu-latest: native windows require GTK >= 4.14.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install native window dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-1 libvulkan1 mesa-vulkan-drivers xvfb xauth dbus-x11 xdotool python3-pil fonts-dejavu-core
+      - name: Install Neovim (pinned release)
+        run: |
+          curl -fsSL "https://github.com/neovim/neovim/releases/download/$NVIM_VERSION/nvim-linux-x86_64.tar.gz" | tar xz -C "$HOME"
+          echo "NVIM_BIN=$HOME/nvim-linux-x86_64/bin/nvim" >> "$GITHUB_ENV"
+          "$HOME/nvim-linux-x86_64/bin/nvim" --version
+      - name: Build application without cgo
+        run: go build -o "$RUNNER_TEMP/mygonvim" .
+      - name: Open, render, save and close a native window
+        run: scripts/linux-window-smoke.sh "$RUNNER_TEMP/mygonvim" "$RUNNER_TEMP/linux-window-smoke"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-window-smoke
+          path: ${{ runner.temp }}/linux-window-smoke
+          if-no-files-found: warn
+
   unit:
     name: vet + test (${{ matrix.os }}, real Neovim)
     strategy:
