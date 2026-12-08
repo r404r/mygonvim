@@ -31,8 +31,14 @@ vim.fn.serverstart(vim.env.SMOKE_SOCKET)
 """
 
 
-def run(*args, env=None):
-    return subprocess.run(args, env=env, text=True, capture_output=True, timeout=3)
+def run(*args, env=None, retry_timeout=False):
+    try:
+        return subprocess.run(args, env=env, text=True, capture_output=True, timeout=3)
+    except subprocess.TimeoutExpired:
+        if retry_timeout:
+            # Let the polling loop's existing deadline decide when to stop.
+            return subprocess.CompletedProcess(args, 1, stdout="", stderr="command timed out")
+        raise
 
 
 def check_window(binary, output, nvim, root):
@@ -58,7 +64,8 @@ def check_window(binary, output, nvim, root):
                SMOKE_SOCKET=str(root / "nvim.sock"))
 
     def remote(option, expression):
-        return run(nvim, "--server", env["SMOKE_SOCKET"], option, expression, env=env)
+        return run(nvim, "--server", env["SMOKE_SOCKET"], option, expression, env=env,
+                   retry_timeout=option == "--remote-expr")
 
     def state():
         result = remote("--remote-expr", "json_encode({'uis': nvim_list_uis(), "
@@ -84,9 +91,11 @@ def check_window(binary, output, nvim, root):
                     if (ui["width"] >= 40 and ui["height"] >= 10 and ui["rgb"]
                             and ui["ext_linegrid"] and snapshot["file"] == str(source)
                             and snapshot["lines"] == INITIAL):
-                        windows = run("xdotool", "search", "--onlyvisible", "--pid", str(process.pid))
+                        windows = run("xdotool", "search", "--onlyvisible", "--pid", str(process.pid),
+                                      retry_timeout=True)
                         for window in windows.stdout.split():
-                            geometry = run("xdotool", "getwindowgeometry", "--shell", window)
+                            geometry = run("xdotool", "getwindowgeometry", "--shell", window,
+                                           retry_timeout=True)
                             if geometry.returncode:
                                 continue
                             dims = dict(line.split("=", 1) for line in geometry.stdout.splitlines())
@@ -112,7 +121,10 @@ def check_window(binary, output, nvim, root):
             print("Rendered grid:", json.dumps(evidence), flush=True)
             (output / "frame.json").write_text(json.dumps(evidence, indent=2) + "\n")
 
-            result = remote("--remote-send", f"Go{SAVED}<Esc>")
+            try:
+                result = remote("--remote-send", f"Go{SAVED}<Esc>")
+            except subprocess.TimeoutExpired as err:
+                raise RuntimeError("input timed out after 3 seconds") from err
             if result.returncode:
                 raise RuntimeError(f"input failed: {result.stderr}")
             deadline = time.monotonic() + 5
@@ -123,7 +135,10 @@ def check_window(binary, output, nvim, root):
                 time.sleep(0.1)
             else:
                 raise RuntimeError("Neovim did not apply the edit")
-            result = remote("--remote-send", ":wqa<CR>")
+            try:
+                result = remote("--remote-send", ":wqa<CR>")
+            except subprocess.TimeoutExpired as err:
+                raise RuntimeError("save/quit timed out after 3 seconds") from err
             if result.returncode:
                 raise RuntimeError(f"save/quit failed: {result.stderr}")
             if process.wait(timeout=10) != 0:
