@@ -8,7 +8,7 @@ import (
 )
 
 // version is the build version printed by -version. Release builds set it
-// with -ldflags="-X main.version=0.1.0" (or MYGO_LDFLAGS for
+// with -ldflags="-X main.version=0.2.0" (or MYGO_LDFLAGS for
 // `go tool mygo build`). The default is "dev" for `go run` and tests.
 var version = "dev"
 
