@@ -23,24 +23,13 @@ env:
   GOFLAGS: -tags=mygo_nowebview
 
 jobs:
-  test:
-    name: vet + test (Linux, real Neovim)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: Install Neovim (stable release)
-        run: |
-          curl -fsSL https://github.com/neovim/neovim/releases/download/stable/nvim-linux-x86_64.tar.gz | tar xz -C "$HOME"
-          echo "$HOME/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
-      - run: nvim --version | head -3
-      - run: go vet ./...
-      - run: go test -count=1 -race ./...
+  quality-gate:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/quality-gate.yml
 
   draft-release:
-    needs: test
+    needs: quality-gate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

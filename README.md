@@ -172,8 +172,8 @@ Use `go tool mygo vet .` to check UI element lifetimes as well as Go code.
 
 CI runs `go vet ./...` and all package tests on Linux, macOS and Windows,
 including headless MyGo views and real `nvim --embed` sessions. All three
-runners download the official Neovim release pinned by `NVIM_VERSION` in
-`.github/workflows/ci.yml`. Linux also uses `-race`; macOS and Windows run
+runners download the official Neovim release pinned in
+`.github/nvim-version`. Linux also uses `-race`; macOS and Windows run
 without it. The four cross-build targets continue to use `CGO_ENABLED=0`.
 Windows is also cross-built without the tag. Pull requests package the
 Windows portable folder and both macOS architectures, with downloads in

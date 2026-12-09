@@ -1,0 +1,85 @@
+name: quality-gate
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  GOFLAGS: -tags=mygo_nowebview
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: vet + test (Linux, real Neovim)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read Neovim version
+        run: |
+          version="$(tr -d '[:space:]' < .github/nvim-version)"
+          if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid Neovim version in .github/nvim-version: expected v<major>.<minor>.<patch>" >&2
+            exit 1
+          fi
+          echo "NVIM_VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install Neovim (pinned release)
+        run: |
+          curl -fsSL "https://github.com/neovim/neovim/releases/download/$NVIM_VERSION/nvim-linux-x86_64.tar.gz" | tar xz -C "$HOME"
+          echo "$HOME/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+          echo "NVIM_BIN=$HOME/nvim-linux-x86_64/bin/nvim" >> "$GITHUB_ENV"
+      - run: nvim --version | head -3
+      - run: go vet ./...
+      - run: go test -count=1 -race -json ./... | tee test-results.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-linux
+          path: test-results.jsonl
+
+  linux-window:
+    name: native window smoke (Linux)
+    # Pin the runner rather than ubuntu-latest: native windows require GTK >= 4.14.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read Neovim version
+        run: |
+          version="$(tr -d '[:space:]' < .github/nvim-version)"
+          if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid Neovim version in .github/nvim-version: expected v<major>.<minor>.<patch>" >&2
+            exit 1
+          fi
+          echo "NVIM_VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install native window dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-1 libvulkan1 mesa-vulkan-drivers xvfb xauth dbus-x11 xdotool python3-pil fonts-dejavu-core
+      - name: Install Neovim (pinned release)
+        run: |
+          curl -fsSL "https://github.com/neovim/neovim/releases/download/$NVIM_VERSION/nvim-linux-x86_64.tar.gz" | tar xz -C "$HOME"
+          echo "NVIM_BIN=$HOME/nvim-linux-x86_64/bin/nvim" >> "$GITHUB_ENV"
+          "$HOME/nvim-linux-x86_64/bin/nvim" --version
+      - name: Build application without cgo
+        run: go build -o "$RUNNER_TEMP/mygonvim" .
+      - name: Open, render, save and close a native window
+        run: scripts/linux-window-smoke.sh "$RUNNER_TEMP/mygonvim" "$RUNNER_TEMP/linux-window-smoke"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-window-smoke
+          path: ${{ runner.temp }}/linux-window-smoke
+          if-no-files-found: warn
