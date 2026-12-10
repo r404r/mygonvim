@@ -163,7 +163,7 @@ MYGONVIM_SCREENSHOT=shot.png NVIM_BIN=... go test -run RealNvim ./internal/gui
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build .
 ```
 
-CI 在 Linux、macOS 和 Windows 上运行 `go vet ./...` 以及全部包测试，包括无头的 MyGo 视图和真实的 `nvim --embed` 会话。三个运行器都会下载由 `.github/workflows/ci.yml` 中 `NVIM_VERSION` 固定的官方 Neovim 发行版。Linux 还会使用 `-race`；macOS 和 Windows 运行时不使用它。四个交叉构建目标继续使用 `CGO_ENABLED=0`。
+CI 在 Linux、macOS 和 Windows 上运行 `go vet ./...` 以及全部包测试，包括无头的 MyGo 视图和真实的 `nvim --embed` 会话。三个运行器都会下载由 `.github/nvim-version` 固定的官方 Neovim 发行版。Linux 还会使用 `-race`；macOS 和 Windows 运行时不使用它。四个交叉构建目标继续使用 `CGO_ENABLED=0`。
 
 CI 把 `NVIM_BIN` 设为所下载可执行文件的绝对路径：可执行文件缺失或损坏时，真实 Neovim 测试会失败，而不是被跳过。在本地，当既没有 `NVIM_BIN`、`PATH` 上也没有 Neovim 时，这些测试会跳过。测试事件，包括逐条通过和带原因的跳过，位于作业日志和 `test-results-*` 产物中（`go test -json`）。Windows 只跳过其文件系统不允许的文件名的打开文件用例；与 Neovim 对照的转义比较仍然覆盖这些字符。这些 CI 检查并不验证物理 Windows 或 macOS 机器上的原生菜单、真实输入法、手势，或已经打包的应用程序。
 

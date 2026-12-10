@@ -163,7 +163,7 @@ MYGONVIM_SCREENSHOT=shot.png NVIM_BIN=... go test -run RealNvim ./internal/gui
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build .
 ```
 
-CI は、Linux、macOS、Windows で `go vet ./...` と、すべてのパッケージテストを実行します。ヘッドレスの MyGo ビューと、実際の `nvim --embed` セッションを含みます。3 つのランナーはいずれも、`.github/workflows/ci.yml` の `NVIM_VERSION` でピンされた公式の Neovim リリースをダウンロードします。Linux は `-race` も使います。macOS と Windows は、それを付けずに実行します。4 つのクロスビルド対象は、引き続き `CGO_ENABLED=0` を使います。
+CI は、Linux、macOS、Windows で `go vet ./...` と、すべてのパッケージテストを実行します。ヘッドレスの MyGo ビューと、実際の `nvim --embed` セッションを含みます。3 つのランナーはいずれも、`.github/nvim-version` でピンされた公式の Neovim リリースをダウンロードします。Linux は `-race` も使います。macOS と Windows は、それを付けずに実行します。4 つのクロスビルド対象は、引き続き `CGO_ENABLED=0` を使います。
 
 CI は `NVIM_BIN` を、ダウンロードした実行ファイルの絶対パスに設定します。実行ファイルがない、または壊れている場合、実際の Neovim のテストはスキップされず、失敗します。ローカルでは、`NVIM_BIN` もなく、`PATH` 上に Neovim もないとき、それらのテストはスキップされます。個々の成功と、理由付きのスキップを含むテストイベントは、ジョブのログと `test-results-*` アーティファクト（`go test -json`）にあります。Windows がスキップするのは、そのファイルシステムが許さない名前でファイルを開くケースだけです。Neovim に対するエスケープの比較は、それらの文字もカバーします。これらの CI のチェックは、物理的な Windows または macOS のマシン上での、ネイティブメニュー、実際の入力メソッド、ジェスチャ、パッケージされたアプリケーションを検証しません。
 
