@@ -41,8 +41,8 @@ type Translator struct {
 func New() *Translator { return &Translator{GOOS: runtime.GOOS} }
 
 // KeyDown reads a key press. keys is what to send to nvim_input, "" for
-// nothing; taken reports whether the key is the editor's, so that MyGo does
-// not use it for shortcuts or focus.
+// nothing; taken reports whether MyGo should consume the key. On macOS a
+// typing key must remain unhandled so TextInputClient receives its text.
 func (t *Translator) KeyDown(ev ui.KeyEvent) (keys string, taken bool) { return t.keyDown(ev) }
 
 // KeyUp reads a key release. It sends nothing: the press already did.
@@ -110,7 +110,10 @@ func (t *Translator) keyDown(ev ui.KeyEvent) (string, bool) {
 	option := t.GOOS == "darwin" && alt && !ctrl // Option composes characters on macOS
 	if altGr || option || (!ctrl && !alt) {
 		t.pending = key // the text comes next
-		return "", true
+		// MyGo v1.0.0-beta.4 only preserves native typing after a taken
+		// OnKey for TextClient, not TextInputClient. On macOS, consuming
+		// this key would stop both direct text and input-method delivery.
+		return "", t.GOOS != "darwin"
 	}
 	t.dropText = true
 	mods := ev.Mods
