@@ -119,6 +119,38 @@ func TestOptionOnMacAndAltGrOnWindowsTypeText(t *testing.T) {
 	}
 }
 
+func TestTypingKeyHandlingByPlatform(t *testing.T) {
+	for _, c := range []struct {
+		goos  string
+		mods  ui.Modifiers
+		key   ui.Key
+		text  string
+		taken bool
+	}{
+		{"darwin", 0, ui.KeyJ, "j", false},
+		{"darwin", ui.Shift, ui.KeyA, "A", false},
+		{"darwin", 0, ui.KeySpace, " ", false},
+		{"darwin", ui.Alt, ui.Key3, "£", false},
+		{"windows", 0, ui.KeyJ, "j", true},
+		{"windows", ui.Ctrl | ui.Alt, ui.KeyQ, "@", true},
+		{"linux", 0, ui.KeyJ, "j", true},
+	} {
+		tr := &Translator{GOOS: c.goos}
+		// Repeated downs have no intervening release; each native text
+		// callback must still send exactly one character.
+		for _, repeat := range []bool{false, true, true} {
+			keys, taken := tr.KeyDown(ui.KeyEvent{Key: c.key, Mods: c.mods, Repeat: repeat})
+			if keys != "" || taken != c.taken {
+				t.Errorf("%s mods=%v repeat=%v: key sent %q taken=%v, want no text and taken=%v", c.goos, c.mods, repeat, keys, taken, c.taken)
+			}
+			if got, _ := tr.Text(c.text); got != c.text {
+				t.Errorf("%s repeat=%v: text sent %q, want %q", c.goos, repeat, got, c.text)
+			}
+		}
+		tr.KeyUp(ku(c.mods, c.key))
+	}
+}
+
 func TestSuperIsNotTaken(t *testing.T) {
 	tr := &Translator{GOOS: "darwin"}
 	if keys, taken := tr.KeyDown(kd(ui.Super, ui.KeyC)); keys != "" || taken {
